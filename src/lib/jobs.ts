@@ -29,6 +29,47 @@ function upcomingWeeks() {
   return [w, addDays(w, 7), addDays(w, 14)];
 }
 
+function reminderMessage(weekStart: string, deadline: string, lang: string) {
+  const l: Lang = isLang(lang) ? lang : "ro";
+  const t = makeT(l);
+  const next = weekStart > mondayOf(todayLocal());
+  return {
+    title: t("push.reminderTitle"),
+    body: t(next ? "push.reminderNext" : "push.reminderThis", { week: formatWeekRange(weekStart, l), when: formatDateTime(deadline, l) }),
+    url: `/order?week=${weekStart}`,
+    tag: `reminder-${weekStart}`,
+  };
+}
+
+function thanksMessage(weekStart: string | null, lang: string) {
+  const l: Lang = isLang(lang) ? lang : "ro";
+  const t = makeT(l);
+  const next = !weekStart || weekStart > mondayOf(todayLocal());
+  return { title: t("push.thanksTitle"), body: t(next ? "push.thanksNext" : "push.thanksThis"), url: "/order", tag: "thanks" };
+}
+
+/**
+ * The notification this person would get right now, sent at once (the test button in Settings):
+ * the reminder if the next open week still has empty days, otherwise a thank-you.
+ */
+export async function sendPreview(userId: number) {
+  await ensureHolidays();
+  const statuses = [...(await getWeekStatuses(upcomingWeeks())).values()];
+  const week = statuses.find((s) => s.open) ?? null;
+  let empty = 0;
+  if (week) {
+    const days = workDays(week.weekStart);
+    const [orders, menu] = await Promise.all([getOrders(days[0], days[4], userId), getWeekMenu(week.weekStart)]);
+    const mine = orders.get(userId) ?? {};
+    empty = menu.filter((d) => !d.closed && !mine[d.date]).length;
+  }
+  const kind: "reminder" | "thanks" = week && empty > 0 ? "reminder" : "thanks";
+  const devices = await sendPush([userId], (lang) =>
+    kind === "reminder" ? reminderMessage(week!.weekStart, week!.deadline, lang) : thanksMessage(week?.weekStart ?? null, lang),
+  );
+  return { devices, kind, week: week?.weekStart ?? null };
+}
+
 /**
  * Reminds everyone with empty days, once per week, during the last ~day before the deadline.
  * Runs once a day (Vercel cron); a changed deadline counts as a new reminder.
@@ -54,20 +95,7 @@ export async function runReminders(now = new Date()) {
       if (n > 0) missing.set(p.id, n);
     }
     // Only people with at least one empty day get a reminder; everyone else is left alone.
-    const thisMonday = mondayOf(todayLocal());
-    const devices = await sendPush([...missing.keys()], (lang) => {
-      const l: Lang = isLang(lang) ? lang : "ro";
-      const t = makeT(l);
-      return {
-        title: t("push.reminderTitle"),
-        body: t(s.weekStart > thisMonday ? "push.reminderNext" : "push.reminderThis", {
-          week: formatWeekRange(s.weekStart, l),
-          when: formatDateTime(s.deadline, l),
-        }),
-        url: `/order?week=${s.weekStart}`,
-        tag: `reminder-${s.weekStart}`,
-      };
-    });
+    const devices = await sendPush([...missing.keys()], (lang) => reminderMessage(s.weekStart, s.deadline, lang));
     await setMarker(key, s.deadline);
     await logActivity({ action: "notify.reminders", actorLabel: "Sistem", details: { week: s.weekStart, people: missing.size, devices } });
     out.push({ week: s.weekStart, people: missing.size, devices });

@@ -265,7 +265,7 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
                 <select className={inputCls} value={pushTo} onChange={(e) => { setPushTo(Number(e.target.value)); setPushMsg(null); }}>
                   {push.people.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {t("pt.devices", { n: p.devices })}
+                      {p.name} · {t(p.devices === 1 ? "pt.deviceOne" : "pt.devices", { n: p.devices })}
                     </option>
                   ))}
                 </select>
@@ -275,8 +275,12 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
                 disabled={pending || pushTo === ""}
                 onClick={() =>
                   start(async () => {
-                    const r = await sendTestPush(Number(pushTo)).catch(() => ({ ok: false, devices: 0 }));
-                    setPushMsg(r.ok ? { ok: true, text: t("pt.sent", { n: r.devices }) } : { ok: false, text: t("pt.failed") });
+                    const r = await sendTestPush(Number(pushTo)).catch(() => ({ ok: false, devices: 0, kind: "thanks" as const }));
+                    setPushMsg(
+                      r.ok
+                        ? { ok: true, text: `${t(r.devices === 1 ? "pt.sentOne" : "pt.sent", { n: r.devices })} · ${t(r.kind === "reminder" ? "pt.kindReminder" : "pt.kindThanks")}` }
+                        : { ok: false, text: t("pt.failed") },
+                    );
                     router.refresh();
                   })
                 }

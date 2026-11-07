@@ -355,7 +355,6 @@ const ro = {
   "act.a.notify.orders_email": "a trimis comenzile pe email",
   "act.reminders": "{n} persoane, {m} dispozitive",
   "pt.title": "Notificări",
-  "pt.hint": "Trimite o notificare de test cuiva care are memento-ul pornit, ca să verifici că ajunge pe telefon.",
   "pt.notConfigured": "Notificările nu sunt configurate încă (cheile VAPID în Vercel). Vezi README.",
   "pt.none": "Nimeni nu are încă memento-ul pornit. Pornește-l din Cont pe telefon, apoi reîncarcă pagina.",
   "pt.person": "Persoana",
@@ -363,9 +362,15 @@ const ro = {
   "pt.send": "Trimite test",
   "pt.sent": "Trimis pe {n} dispozitive",
   "pt.failed": "Notificarea nu a ajuns pe niciun dispozitiv. Pornește din nou memento-ul pe telefon.",
-  "push.testTitle": "Prânz Balkan — test",
-  "push.testBody": "Notificările funcționează pe acest dispozitiv.",
   "act.a.notify.test": "a trimis o notificare de test",
+  "pt.hint": "Trimite acum persoanei notificarea pe care ar primi-o: memento dacă are zile necompletate în săptămâna deschisă, altfel un mulțumesc.",
+  "push.thanksTitle": "Mersi mult!",
+  "push.thanksNext": "Ți-ai făcut alegerile pentru meniul săptămânii viitoare. Mersi mult!",
+  "push.thanksThis": "Ți-ai făcut alegerile pentru meniul acestei săptămâni. Mersi mult!",
+  "pt.sentOne": "Trimis pe 1 dispozitiv",
+  "pt.deviceOne": "1 dispozitiv",
+  "pt.kindReminder": "memento (are zile necompletate)",
+  "pt.kindThanks": "mulțumesc (toate zilele sunt alese)",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -714,7 +719,6 @@ const ru: Record<DictKey, string> = {
   "act.a.notify.orders_email": "отправил заказы по email",
   "act.reminders": "{n} чел., {m} устр.",
   "pt.title": "Уведомления",
-  "pt.hint": "Отправьте тестовое уведомление тому, у кого включено напоминание, чтобы проверить, что оно приходит на телефон.",
   "pt.notConfigured": "Уведомления ещё не настроены (ключи VAPID в Vercel). См. README.",
   "pt.none": "Пока ни у кого не включено напоминание. Включите его в разделе «Аккаунт» на телефоне и обновите страницу.",
   "pt.person": "Сотрудник",
@@ -722,9 +726,15 @@ const ru: Record<DictKey, string> = {
   "pt.send": "Отправить тест",
   "pt.sent": "Отправлено, устройств: {n}",
   "pt.failed": "Уведомление не дошло ни до одного устройства. Включите напоминание на телефоне ещё раз.",
-  "push.testTitle": "Prânz Balkan — тест",
-  "push.testBody": "Уведомления на этом устройстве работают.",
   "act.a.notify.test": "отправил тестовое уведомление",
+  "pt.hint": "Отправить сотруднику уведомление, которое он получил бы сейчас: напоминание, если в открытой неделе есть незаполненные дни, иначе — благодарность.",
+  "push.thanksTitle": "Большое спасибо!",
+  "push.thanksNext": "Вы выбрали обед на следующую неделю. Большое спасибо!",
+  "push.thanksThis": "Вы выбрали обед на эту неделю. Большое спасибо!",
+  "pt.sentOne": "Отправлено на 1 устройство",
+  "pt.deviceOne": "1 устройство",
+  "pt.kindReminder": "напоминание (есть незаполненные дни)",
+  "pt.kindThanks": "благодарность (все дни выбраны)",
 };
 
 export const DICTS = { ro, ru, en } as const;
