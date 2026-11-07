@@ -9,6 +9,7 @@ import { WeekNav } from "./week-nav";
 import { MenuEditor } from "./menu-editor";
 import { WeekOptionsPanel } from "./week-options-panel";
 import { TemplatesPanel } from "./templates-panel";
+import { MenuTabs } from "./menu-tabs";
 import { DefaultExtrasPanel } from "./default-extras-panel";
 import { getDefaultExtras } from "@/lib/default-extras";
 
@@ -34,24 +35,33 @@ export async function MenuPage({ base, weekParam }: { base: string; weekParam?: 
   return (
     <div>
       <PageHeader title={t("menu.title")} subtitle={t("menu.hint")} actions={<WeekNav week={week} base={base} lang={lang} t={t} />} />
-      <WeekOptionsPanel
-        key={`opts-${week}`}
-        week={week}
-        options={current.options}
-        customized={current.customized}
-        canCopyPrev={previous.customized}
-        defaultExtras={defaultExtras}
+      <MenuTabs
+        key={`tabs-${week}`}
+        days={<MenuEditor key={week} menu={menu} options={current.options} />}
+        options={
+          <>
+            <WeekOptionsPanel
+              key={`opts-${week}`}
+              week={week}
+              options={current.options}
+              customized={current.customized}
+              canCopyPrev={previous.customized}
+              defaultExtras={defaultExtras}
+            />
+            <DefaultExtrasPanel extras={defaultExtras} />
+          </>
+        }
+        templates={
+          <TemplatesPanel
+            key={`tpl-${week}`}
+            week={week}
+            weekLabel={formatWeekRange(week, lang)}
+            hasMenu={hasMenu}
+            upcoming={upcomingWeeks.map((w) => ({ week: w, hasMenu: weeksWithMenu.has(w) }))}
+            templates={templates.map((x) => ({ id: x.id, name: x.name, meals: x.data.meals.length }))}
+          />
+        }
       />
-      <DefaultExtrasPanel extras={defaultExtras} />
-      <TemplatesPanel
-        key={`tpl-${week}`}
-        week={week}
-        weekLabel={formatWeekRange(week, lang)}
-        hasMenu={hasMenu}
-        upcoming={upcomingWeeks.map((w) => ({ week: w, hasMenu: weeksWithMenu.has(w) }))}
-        templates={templates.map((x) => ({ id: x.id, name: x.name, meals: x.data.meals.length }))}
-      />
-      <MenuEditor key={week} menu={menu} options={current.options} />
     </div>
   );
 }

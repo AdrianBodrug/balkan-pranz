@@ -423,4 +423,8 @@ export const en: Record<DictKey, string> = {
   "account.groupSecurity": "Security",
   "account.logoutTitle": "Sign out?",
   "account.logoutBody": "Next time you'll need to sign in again with your username and password.",
+  "mtab.days": "Daily menu",
+  "mtab.options": "Options",
+  "mtab.templates": "Templates",
+  "admin.filters": "Filters",
 };

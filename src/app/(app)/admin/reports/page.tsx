@@ -69,7 +69,39 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
         </Card>
       </div>
-      <Card className="overflow-hidden">
+      {/* Phones: one line per person instead of the wide table. */}
+      <Card className="divide-y divide-slate-100 overflow-hidden md:hidden">
+        {rows.map((x) => (
+          <div key={x.id} className="flex items-center gap-3 px-4 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className={`truncate text-sm font-medium text-slate-800 ${x.guest ? "italic" : ""}`}>{x.guest ? t("guest.rowName") : x.name}</p>
+              <p className="truncate text-xs text-slate-500">
+                {cols
+                  .filter(({ key }) => x.counts[key])
+                  .map(({ key, option }) => `${optionName(option, key, lang, t)} ${x.counts[key]}`)
+                  .join(" · ")}
+                {x.counts.absent ? ` · ${t("optShort.absent")} ${x.counts.absent}` : ""}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-bold tabular-nums text-slate-900">{x.meals}</p>
+              {hasPrices && <p className="text-xs tabular-nums text-slate-500">{fmt.format(x.cost)}</p>}
+            </div>
+          </div>
+        ))}
+        {rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">{t("admin.noResults")}</p>}
+        {rows.length > 0 && (
+          <div className="flex items-center gap-3 bg-brand-50/60 px-4 py-3 font-bold text-brand-800">
+            <span className="flex-1 text-sm">{t("admin.total")}</span>
+            <span className="text-right">
+              <span className="block text-sm tabular-nums">{totals.meals}</span>
+              {hasPrices && <span className="block text-xs tabular-nums">{fmt.format(totals.cost)}</span>}
+            </span>
+          </div>
+        )}
+      </Card>
+
+      <Card className="overflow-hidden max-md:hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>

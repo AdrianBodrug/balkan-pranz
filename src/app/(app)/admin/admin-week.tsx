@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, PencilLine } from "lucide-react";
+import { Search, X, PencilLine, SlidersHorizontal } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
@@ -20,9 +20,12 @@ export function AdminWeek({
   rows: initialRows,
   options,
   guestMeals = 0,
+  counts,
   children,
 }: {
   guestMeals?: number;
+  /** date → option key → how many (guests included); used by the phone day view. */
+  counts?: Record<string, Record<string, number>>;
   days: string[];
   closed: Record<string, string | null>;
   options: WeekOption[];
@@ -39,6 +42,13 @@ export function AdminWeek({
   const [opt, setOpt] = useState<Choice | "">("");
   const [day, setDay] = useState("");
   const [status, setStatus] = useState<Status>("all");
+  // Phones: one day at a time, filters folded away.
+  const [mDay, setMDay] = useState(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const open = days.filter((d) => !closed[d]);
+    return open.find((d) => d >= today) ?? open[0] ?? days[0];
+  });
+  const [showFilters, setShowFilters] = useState(false);
   const [editKey, setEdit] = useState<{ id: number; date: string } | null>(null);
   const edit = editKey ? { row: rows.find((r) => r.id === editKey.id)!, date: editKey.date } : null;
   const [, start] = useTransition();
@@ -138,23 +148,35 @@ export function AdminWeek({
 
       <section>
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_180px_200px]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
-            <input className={`${inputCls} pl-10`} placeholder={t("admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+              <input className={`${inputCls} pl-10`} placeholder={t("admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <button
+              type="button"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters(!showFilters)}
+              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-medium ring-1 ring-inset md:hidden ${
+                showFilters || opt || status !== "all" ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-card text-slate-700 ring-slate-200"
+              }`}
+            >
+              <SlidersHorizontal className="size-4" /> {t("admin.filters")}
+            </button>
           </div>
-          <select className={selectCls} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
+          <select className={`${selectCls} ${showFilters ? "" : "max-md:hidden"}`} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
             <option value="">{t("admin.allOptions")}</option>
             {[...choiceKeys, ...ox.extras.map((o) => o.key)].map((c) => (
               <option key={c} value={c}>{label(c)}{ox.byKey.get(c)?.kind === "extra" ? " (+)" : ""}</option>
             ))}
           </select>
-          <select className={selectCls} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
+          <select className={`${selectCls} max-md:hidden`} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
             <option value="">{t("admin.allDays")}</option>
             {openDays.map((d) => (
               <option key={d} value={d}>{formatDate(d, lang, { weekday: "long", day: "numeric" })}</option>
             ))}
           </select>
-          <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("admin.filterStatus")}>
+          <select className={`${selectCls} ${showFilters ? "" : "max-md:hidden"}`} value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("admin.filterStatus")}>
             <option value="all">{t("admin.statusAll")}</option>
             <option value="complete">{t("admin.statusComplete")}</option>
             <option value="partial">{t("admin.statusPartial")}</option>
@@ -165,7 +187,7 @@ export function AdminWeek({
 
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{t("admin.showing", { n: filtered.length, total: rows.length })}</span>
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3 max-md:hidden">
             {[...ox.mains.map((o) => o.key), ...ox.extras.map((o) => o.key), ABSENT].map((c) => (
               <span key={c} className="flex items-center gap-1">
                 <span className={`flex h-5 min-w-5 items-center justify-center rounded px-0.5 text-[10px] font-bold ring-1 ring-inset ${optionStyle(ox.byKey.get(c), c).chip}`}>
@@ -177,7 +199,65 @@ export function AdminWeek({
           </span>
         </div>
 
-        <Card className="overflow-hidden">
+        {/* Phones: one day at a time; tap a person to change their choice. */}
+        <div className="md:hidden">
+          <div className="mb-2 grid grid-cols-5 gap-1.5">
+            {days.map((d) => {
+              const on = d === mDay;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={!!closed[d]}
+                  onClick={() => setMDay(d)}
+                  aria-pressed={on}
+                  className={`flex flex-col items-center rounded-xl py-1.5 text-xs font-semibold uppercase ${
+                    on ? "bg-brand text-white" : closed[d] ? "bg-card text-slate-300 ring-1 ring-slate-100" : "bg-card text-slate-600 ring-1 ring-slate-200"
+                  }`}
+                >
+                  {formatDate(d, lang, { weekday: "short" }).replace(".", "")}
+                  <span className="text-base leading-tight font-bold normal-case">{formatDate(d, lang, { day: "numeric" })}</span>
+                </button>
+              );
+            })}
+          </div>
+          {counts?.[mDay] && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {ox.mains.map((o) => (
+                <span key={o.key} className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset ${optionStyle(o, o.key).chip}`}>
+                  {label(o.key)} <span className="tabular-nums">{counts[mDay][o.key] ?? 0}</span>
+                </span>
+              ))}
+              <span className="flex items-center gap-1 rounded-lg bg-slate-900 px-2 py-1 text-xs font-semibold text-white">
+                {t("admin.total")} <span className="tabular-nums">{ox.mains.reduce((a, o) => a + (counts[mDay][o.key] ?? 0), 0)}</span>
+              </span>
+            </div>
+          )}
+          <Card className="divide-y divide-slate-100 overflow-hidden">
+            {filtered.map((r) => {
+              const c = r.cells[mDay];
+              return (
+                <button key={r.id} type="button" onClick={() => setEdit({ id: r.id, date: mDay })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">
+                    {r.name}
+                    {r.dietNote && <span className="ml-1.5 text-amber-600">⚠</span>}
+                  </span>
+                  {c ? (
+                    <span className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset ${optionStyle(ox.byKey.get(c.choice), c.choice).chip}`}>
+                      {c.choice === ABSENT ? t("optShort.absent") : label(c.choice)}
+                      {c.extras?.length ? <span className="opacity-70">+{c.extras.length}</span> : null}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-xs font-medium text-amber-600">{t("notFilled")}</span>
+                  )}
+                </button>
+              );
+            })}
+            {filtered.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">{t("admin.noResults")}</p>}
+          </Card>
+        </div>
+
+        <Card className="overflow-hidden max-md:hidden">
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-10 bg-card">
@@ -242,7 +322,7 @@ export function AdminWeek({
             </table>
           </div>
         </Card>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 max-md:hidden">
           <PencilLine className="size-3.5" /> {t("admin.editHint")}
         </p>
       </section>

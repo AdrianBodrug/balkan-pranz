@@ -40,8 +40,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
-      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options} guestMeals={s.guests.reduce((a, g) => a + g.quantity, 0)}>
-        <section>
+      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options} guestMeals={s.guests.reduce((a, g) => a + g.quantity, 0)} counts={s.counts}>
+        {/* Too wide for a phone; the phone day view below shows the day's counts instead. */}
+        <section className="max-md:hidden">
           <h2 className="mb-2 font-semibold text-slate-900">{t("admin.perDay")}</h2>
           <DayCounts s={s} lang={lang} t={t} />
         </section>

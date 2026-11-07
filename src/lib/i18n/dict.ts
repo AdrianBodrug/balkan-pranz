@@ -435,6 +435,10 @@ const ro = {
   "account.groupSecurity": "Securitate",
   "account.logoutTitle": "Ieși din cont?",
   "account.logoutBody": "Data viitoare va trebui să te autentifici din nou cu utilizatorul și parola.",
+  "mtab.days": "Meniul pe zile",
+  "mtab.options": "Opțiuni",
+  "mtab.templates": "Șabloane",
+  "admin.filters": "Filtre",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -863,6 +867,10 @@ const ru: Record<DictKey, string> = {
   "account.groupSecurity": "Безопасность",
   "account.logoutTitle": "Выйти из аккаунта?",
   "account.logoutBody": "В следующий раз нужно будет снова войти с логином и паролем.",
+  "mtab.days": "Меню по дням",
+  "mtab.options": "Варианты",
+  "mtab.templates": "Шаблоны",
+  "admin.filters": "Фильтры",
 };
 
 export const DICTS = { ro, ru, en } as const;

@@ -39,7 +39,8 @@ export default async function CateringPage({ searchParams }: { searchParams: Pro
           </>
         }
       />
-      <section>
+      {/* The whole-week table is too wide for a phone; there the day view below shows each day's counts. */}
+      <section className="hidden md:block">
         <h2 className="mb-2 font-semibold text-slate-900">{t("cat.perDay")}</h2>
         <DayCounts s={s} lang={lang} t={t} />
       </section>
