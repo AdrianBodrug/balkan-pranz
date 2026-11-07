@@ -1,0 +1,334 @@
+"use client";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Check, CircleAlert, Info, Lock, Repeat, UserX, X } from "lucide-react";
+import type { Choice } from "@/lib/db/schema";
+import type { DayMenu, OrderCell } from "@/lib/data";
+import { formatDate } from "@/lib/dates";
+import { MEAL_OPTIONS, OPTION_STYLE } from "@/lib/meals";
+import { pick, type DictKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/client";
+import { saveMyChoices } from "@/app/actions/orders";
+import { MealVisual, OptionDot } from "@/components/meal-visual";
+import { btn, Card } from "@/components/ui";
+
+type Props = { week: string; menu: DayMenu[]; initial: Record<string, OrderCell>; open: boolean };
+type Toast = { kind: "ok" | "error"; text: string } | null;
+
+export function OrderWeek({ menu, initial, open }: Props) {
+  const { t, lang } = useT();
+  const [choices, setChoices] = useState<Record<string, Choice | undefined>>(() =>
+    Object.fromEntries(Object.entries(initial).map(([d, c]) => [d, c.choice])),
+  );
+  const openDays = menu.filter((d) => !d.closed);
+  const firstEmpty = menu.findIndex((d) => !d.closed && !choices[d.date]);
+  const [active, setActive] = useState(firstEmpty >= 0 ? firstEmpty : Math.max(0, menu.findIndex((d) => !d.closed)));
+  const [toast, setToast] = useState<Toast>(null);
+  const [zoom, setZoom] = useState<string | null>(null);
+  const [, startSave] = useTransition();
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => {
+    clearTimeout(toastTimer.current);
+    clearTimeout(advanceTimer.current);
+  }, []);
+
+  const flash = (tt: Toast) => {
+    setToast(tt);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), tt?.kind === "error" ? 4000 : 1600);
+  };
+
+  function save(entries: { date: string; choice: Choice | null }[]) {
+    const before = choices;
+    const next = { ...choices };
+    for (const e of entries) next[e.date] = e.choice ?? undefined;
+    setChoices(next);
+    startSave(async () => {
+      const res = await saveMyChoices(entries).catch(() => ({ ok: false as const, error: "invalid" as const }));
+      if (res.ok) flash({ kind: "ok", text: t("order.saved") });
+      else {
+        setChoices(before);
+        flash({ kind: "error", text: res.error === "closed" ? t("order.deadlineClosed") : t("order.saveError") });
+      }
+    });
+    return next;
+  }
+
+  function choose(dayIdx: number, choice: Choice) {
+    if (!open) return;
+    const day = menu[dayIdx];
+    const wasEmpty = !choices[day.date];
+    const next = save([{ date: day.date, choice }]);
+    if (wasEmpty) {
+      const nextIdx = menu.findIndex((d, i) => i > dayIdx && !d.closed && !next[d.date]);
+      if (nextIdx >= 0) {
+        clearTimeout(advanceTimer.current);
+        advanceTimer.current = setTimeout(() => {
+          setActive(nextIdx);
+          document.getElementById("day-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 380);
+      }
+    }
+  }
+
+  const filled = openDays.filter((d) => choices[d.date]).length;
+  const day = menu[active];
+  const current = choices[day.date];
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0">
+        {/* Day tabs */}
+        <div className="sticky top-16 z-20 -mx-4 bg-surface/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+            {menu.map((d, i) => {
+              const c = choices[d.date];
+              const isActive = i === active;
+              return (
+                <button
+                  key={d.date}
+                  type="button"
+                  onClick={() => setActive(i)}
+                  aria-current={isActive ? "date" : undefined}
+                  className={`relative flex flex-col items-center rounded-xl px-1 py-2 transition-all ${
+                    isActive
+                      ? "bg-brand text-white shadow-md shadow-brand/20"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
+                  }`}
+                >
+                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-brand-100" : "text-slate-400"}`}>
+                    {formatDate(d.date, lang, { weekday: "short" }).replace(".", "")}
+                  </span>
+                  <span className="text-lg leading-tight font-bold">{formatDate(d.date, lang, { day: "numeric" })}</span>
+                  <span className="mt-1 flex h-4 items-center">
+                    {d.closed ? (
+                      <span className={`text-[10px] ${isActive ? "text-brand-100" : "text-slate-400"}`}>—</span>
+                    ) : c ? (
+                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-white" : OPTION_STYLE[c].dot}`}>
+                        <Check className={`size-3 ${isActive ? "text-brand" : "text-white"}`} strokeWidth={3} />
+                      </span>
+                    ) : (
+                      <span className={`size-2 rounded-full ${isActive ? "bg-brand-300" : "bg-slate-200"}`} />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Day panel */}
+        <section id="day-panel" className="mt-3 scroll-mt-40" aria-live="polite">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
+            {open && current && !day.closed && (
+              <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
+                {t("order.clearDay")}
+              </button>
+            )}
+          </div>
+
+          {day.closed ? (
+            <Card className="flex items-center gap-3 p-5 text-slate-600">
+              <Info className="size-5 text-slate-400" />
+              <span>
+                {t("order.closedDay")}
+                {day.closed !== "—" && <> · {day.closed}</>}
+              </span>
+            </Card>
+          ) : (
+            <>
+              {!open && (
+                <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-slate-100 px-3.5 py-3 text-sm text-slate-600">
+                  <Lock className="mt-0.5 size-4 shrink-0" />
+                  <span>{t("order.deadlineClosed")}. {t("order.lockedHint")}</span>
+                </div>
+              )}
+              {open && Object.keys(day.meals).length === 0 && (
+                <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <span>{t("order.menuPending")}</span>
+                </div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {MEAL_OPTIONS.map((opt) => {
+                  const meal = day.meals[opt];
+                  const selected = current === opt;
+                  const note = meal ? pick(lang, meal.noteRo, meal.noteRu) : "";
+                  return (
+                    <div
+                      key={opt}
+                      role="radio"
+                      aria-checked={selected}
+                      aria-disabled={!open}
+                      tabIndex={open ? 0 : -1}
+                      onClick={() => choose(active, opt)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          choose(active, opt);
+                        }
+                      }}
+                      className={`group relative flex overflow-hidden rounded-2xl bg-white text-left transition-all sm:flex-col ${
+                        selected
+                          ? "ring-2 ring-brand shadow-lg shadow-brand/10"
+                          : `ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-brand-300 hover:shadow-md" : "opacity-60"}`
+                      }`}
+                    >
+                      <div className="relative w-28 shrink-0 sm:w-full">
+                        <MealVisual option={opt} imageId={meal?.imageId} className="h-full min-h-28 w-full sm:h-36" />
+                        {meal?.imageId && (
+                          <button
+                            type="button"
+                            className="absolute inset-0"
+                            aria-label="Zoom"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setZoom(meal.imageId);
+                            }}
+                          />
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
+                        <div className="flex items-center gap-2 pr-7">
+                          <OptionDot option={opt} />
+                          <h3 className="font-semibold text-slate-900">{t(`opt.${opt}` as DictKey)}</h3>
+                        </div>
+                        {meal && meal.dishes.length > 0 ? (
+                          <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                            {meal.dishes.map((d, i) => (
+                              <li key={i} className="flex gap-2">
+                                <span className="mt-2 size-1 shrink-0 rounded-full bg-slate-300" />
+                                <span>{pick(lang, d.ro, d.ru)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-1.5 text-sm text-slate-500">{t(`optDesc.${opt}` as DictKey)}</p>
+                        )}
+                        {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
+                      </div>
+                      <span
+                        className={`absolute top-3 right-3 flex size-6 items-center justify-center rounded-full transition-all ${
+                          selected ? "bg-brand text-white" : "bg-white/90 ring-1 ring-slate-300"
+                        }`}
+                      >
+                        {selected && <Check className="size-4" strokeWidth={3} />}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Absent */}
+              <button
+                type="button"
+                disabled={!open}
+                onClick={() => choose(active, "absent")}
+                aria-pressed={current === "absent"}
+                className={`mt-3 flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left transition-all ${
+                  current === "absent" ? "ring-2 ring-slate-500" : `ring-1 ring-slate-200 ${open ? "hover:ring-slate-400" : "opacity-60"}`
+                }`}
+              >
+                <span className={`flex size-10 items-center justify-center rounded-full ${current === "absent" ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  <UserX className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-slate-900">{t("opt.absent")}</span>
+                  <span className="block text-sm text-slate-500">{t("optDesc.absent")}</span>
+                </span>
+                {current === "absent" && <Check className="size-5 text-slate-700" strokeWidth={3} />}
+              </button>
+
+              {initial[day.date]?.byOther && initial[day.date]?.choice === current && (
+                <p className="mt-2 text-xs text-slate-500">{t("order.changedByAccounting")}</p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      {/* Summary */}
+      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-900">{t("order.summary")}</h2>
+            <span className="text-sm text-slate-500">{t("order.progress", { n: filled, total: openDays.length })}</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${openDays.length ? (filled / openDays.length) * 100 : 0}%` }} />
+          </div>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {menu.map((d, i) => {
+              const c = choices[d.date];
+              return (
+                <li key={d.date}>
+                  <button type="button" onClick={() => setActive(i)} className="flex w-full items-center gap-3 py-2 text-left text-sm">
+                    <span className="w-24 shrink-0 text-slate-500 first-letter:uppercase">{formatDate(d.date, lang, { weekday: "short", day: "numeric" })}</span>
+                    {d.closed ? (
+                      <span className="text-slate-400">{t("order.closedDay")}</span>
+                    ) : c ? (
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800">
+                        <OptionDot option={c} />
+                        <span className="truncate">{c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}</span>
+                      </span>
+                    ) : (
+                      <span className="text-amber-600">{t("notFilled")}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {open && (
+            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+              <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{t("order.allWeek")}</p>
+              <button
+                type="button"
+                className={btn("secondary", "sm", "w-full justify-start")}
+                disabled={!current || !!day.closed}
+                onClick={() => current && save(openDays.map((d) => ({ date: d.date, choice: current })))}
+              >
+                <Repeat className="size-4" /> {t("order.sameAllWeek")}
+              </button>
+              <button
+                type="button"
+                className={btn("secondary", "sm", "w-full justify-start")}
+                onClick={() => save(openDays.map((d) => ({ date: d.date, choice: "absent" as const })))}
+              >
+                <UserX className="size-4" /> {t("order.absentAllWeek")}
+              </button>
+            </div>
+          )}
+        </Card>
+        <p className="flex gap-2 px-1 text-xs text-slate-500">
+          <Info className="size-4 shrink-0" />
+          {t("order.notFilledNote")}
+        </p>
+      </aside>
+
+      {/* Toast */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:bottom-8">
+        {toast && (
+          <div
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-lg ${toast.kind === "ok" ? "bg-slate-900" : "bg-red-600"}`}
+          >
+            {toast.kind === "ok" ? <Check className="size-4" /> : <CircleAlert className="size-4" />}
+            {toast.text}
+          </div>
+        )}
+      </div>
+
+      {zoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4" onClick={() => setZoom(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/images/${zoom}`} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
+          <button className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-white/90" aria-label={t("close")}>
+            <X className="size-5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

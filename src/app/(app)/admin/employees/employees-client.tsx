@@ -1,0 +1,254 @@
+"use client";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Copy, FileKey2, KeyRound, LoaderCircle, Pencil, Plus, Search, X } from "lucide-react";
+import type { Role } from "@/lib/db/schema";
+import type { DictKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/client";
+import { createUser, resetPassword, updateUser, type UserInput } from "@/app/actions/users";
+import { btn, Card, inputCls, labelCls } from "@/components/ui";
+
+type U = {
+  id: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  department: string | null;
+  role: Role;
+  active: boolean;
+  ordersMeals: boolean;
+  lastLoginAt: string | null;
+};
+
+const empty: UserInput = { firstName: "", lastName: "", department: "", role: "employee", active: true, ordersMeals: true };
+
+export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
+  const { t, lang } = useT();
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
+  const [form, setForm] = useState<{ id: number | null; v: UserInput } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [secret, setSecret] = useState<{ title: string; username: string; password: string } | null>(null);
+  const [pending, start] = useTransition();
+
+  const list = useMemo(() => {
+    const n = q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return users.filter(
+      (u) =>
+        (showInactive || u.active) &&
+        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(n)),
+    );
+  }, [users, q, showInactive]);
+
+  const name = (u: { firstName: string; lastName: string }) => `${u.lastName} ${u.firstName}`.trim();
+
+  const submit = () =>
+    start(async () => {
+      if (!form) return;
+      setError(null);
+      const res = form.id ? await updateUser(form.id, form.v) : await createUser(form.v);
+      if (!res.ok) return setError(res.error);
+      if (!form.id && res.password) setSecret({ title: t("emp.created", { name: name(form.v) }), username: res.username!, password: res.password });
+      setForm(null);
+      router.refresh();
+    });
+
+  const reset = (u: U) => {
+    if (!confirm(t("emp.resetConfirm", { name: name(u) }))) return;
+    start(async () => {
+      const res = await resetPassword(u.id);
+      if (res.ok && res.password) setSecret({ title: t("emp.newPassword", { name: name(u) }), username: res.username!, password: res.password });
+    });
+  };
+
+  const lastLogin = (iso: string | null) =>
+    iso ? new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "ro-MD", { dateStyle: "medium", timeZone: "Europe/Chisinau" }).format(new Date(iso)) : t("emp.never");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+          <input className={`${inputCls} pl-10`} placeholder={t("admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <label className="flex items-center gap-2 px-1 text-sm text-slate-600">
+          <input type="checkbox" className="size-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+          {t("emp.inactive")}
+        </label>
+        <button className={btn("primary", "md")} onClick={() => { setError(null); setForm({ id: null, v: empty }); }}>
+          <Plus className="size-4" /> {t("emp.add")}
+        </button>
+      </div>
+
+      <Card className="divide-y divide-slate-100">
+        {list.map((u) => (
+          <div key={u.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 ${u.active ? "" : "opacity-50"}`}>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-medium text-slate-900">{name(u)}</p>
+              <p className="truncate text-xs text-slate-500">
+                <span className="font-mono">{u.username}</span>
+                {u.department && <> · {u.department}</>}
+              </p>
+            </div>
+            {!u.ordersMeals && u.role !== "caterer" && (
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">{t("emp.noMeals")}</span>
+            )}
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.role === "employee" ? "bg-slate-100 text-slate-600" : "bg-brand-50 text-brand-700"}`}>
+              {t(`role.${u.role}` as DictKey)}
+            </span>
+            <span className={`w-28 text-xs ${u.lastLoginAt ? "text-slate-500" : "text-amber-600"}`} title={t("emp.lastLogin")}>
+              {lastLogin(u.lastLoginAt)}
+            </span>
+            <div className="flex gap-1">
+              <button
+                className={btn("ghost", "sm")}
+                aria-label={t("emp.edit")}
+                title={t("emp.edit")}
+                onClick={() => {
+                  setError(null);
+                  setForm({ id: u.id, v: { firstName: u.firstName, lastName: u.lastName, department: u.department ?? "", role: u.role, active: u.active, ordersMeals: u.ordersMeals } });
+                }}
+              >
+                <Pencil className="size-4" />
+              </button>
+              <button className={btn("ghost", "sm")} aria-label={t("emp.resetPassword")} title={t("emp.resetPassword")} onClick={() => reset(u)} disabled={pending}>
+                <KeyRound className="size-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+        {list.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">{t("admin.noResults")}</p>}
+      </Card>
+
+      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+        <FileKey2 className="size-8 shrink-0 text-brand" />
+        <div className="flex-1">
+          <p className="font-semibold text-slate-900">{t("emp.onboarding")}</p>
+          <p className="text-sm text-slate-500">{t("emp.onboardingHint")}</p>
+        </div>
+        <form
+          method="post"
+          action="/api/export/credentials"
+          onSubmit={(e) => {
+            if (!confirm(t("emp.onboardingConfirm"))) e.preventDefault();
+          }}
+        >
+          <button className={btn("secondary", "md", "w-full sm:w-auto")}>{t("emp.onboardingButton")}</button>
+        </form>
+      </Card>
+
+      {form && (
+        <Modal onClose={() => setForm(null)} title={form.id ? t("emp.edit") : t("emp.add")}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>{t("emp.firstName")}</label>
+                <input className={inputCls} value={form.v.firstName} onChange={(e) => setForm({ ...form, v: { ...form.v, firstName: e.target.value } })} autoFocus />
+              </div>
+              <div>
+                <label className={labelCls}>{t("emp.lastName")}</label>
+                <input className={inputCls} value={form.v.lastName} onChange={(e) => setForm({ ...form, v: { ...form.v, lastName: e.target.value } })} />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>{t("emp.department")}</label>
+              <input className={inputCls} value={form.v.department} onChange={(e) => setForm({ ...form, v: { ...form.v, department: e.target.value } })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>{t("emp.role")}</label>
+                <select
+                  className={inputCls}
+                  value={form.v.role}
+                  disabled={form.id === meId}
+                  onChange={(e) => setForm({ ...form, v: { ...form.v, role: e.target.value as Role } })}
+                >
+                  {(["employee", "accounting", "caterer"] as const).map((r) => (
+                    <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="mt-7 flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-brand"
+                  checked={form.v.active}
+                  disabled={form.id === meId}
+                  onChange={(e) => setForm({ ...form, v: { ...form.v, active: e.target.checked } })}
+                />
+                {t("emp.active")}
+              </label>
+            </div>
+            {form.v.role !== "caterer" && (
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-brand"
+                  checked={form.v.ordersMeals}
+                  onChange={(e) => setForm({ ...form, v: { ...form.v, ordersMeals: e.target.checked } })}
+                />
+                {t("emp.ordersMeals")}
+              </label>
+            )}
+            {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{t(error as DictKey)}</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <button className={btn("secondary", "md")} onClick={() => setForm(null)}>{t("emp.cancel")}</button>
+              <button className={btn("primary", "md")} onClick={submit} disabled={pending}>
+                {pending && <LoaderCircle className="size-4 animate-spin" />}
+                {t("emp.save")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {secret && (
+        <Modal onClose={() => setSecret(null)} title={secret.title}>
+          <SecretView username={secret.username} password={secret.password} />
+          <p className="mt-3 text-sm text-amber-700">{t("emp.newPasswordHint")}</p>
+          <button className={btn("primary", "md", "mt-4 w-full")} onClick={() => setSecret(null)}>{t("close")}</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function SecretView({ username, password }: { username: string; password: string }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-slate-500">{t("login.username")}</dt>
+        <dd className="font-mono font-semibold text-slate-900">{username}</dd>
+        <dt className="text-slate-500">{t("login.password")}</dt>
+        <dd className="font-mono text-lg font-semibold text-slate-900">{password}</dd>
+      </dl>
+      <button
+        className={btn("secondary", "sm", "mt-3")}
+        onClick={() => {
+          navigator.clipboard?.writeText(`${username}\n${password}`).then(() => setCopied(true));
+        }}
+      >
+        {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? t("copied") : t("copy")}
+      </button>
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+          <button className="-m-1 flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" onClick={onClose} aria-label="Close">
+            <X className="size-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

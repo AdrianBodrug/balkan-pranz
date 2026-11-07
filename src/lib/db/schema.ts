@@ -1,0 +1,112 @@
+import {
+  pgTable,
+  serial,
+  text,
+  boolean,
+  integer,
+  timestamp,
+  date,
+  jsonb,
+  uniqueIndex,
+  primaryKey,
+  customType,
+  index,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType() {
+    return "bytea";
+  },
+  fromDriver(value) {
+    return Buffer.from(value);
+  },
+});
+
+/** employee = orders meals · accounting = admin (also orders meals) · caterer = menu + order lists only */
+export type Role = "employee" | "accounting" | "caterer";
+/** Meal options as printed on the weekly paper form. */
+export type MealOption = "standard" | "obisnuit" | "dieta" | "post";
+export type Choice = MealOption | "absent";
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    username: text("username").notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    role: text("role").$type<Role>().notNull().default("employee"),
+    department: text("department"),
+    passwordHash: text("password_hash").notNull(),
+    mustChangePassword: boolean("must_change_password").notNull().default(true),
+    active: boolean("active").notNull().default(true),
+    /** Whether this account orders lunch (off for shared accounts like "contabilitate"). */
+    ordersMeals: boolean("orders_meals").notNull().default(true),
+    /** Bumped on password change/reset to invalidate existing sessions. */
+    tokenVersion: integer("token_version").notNull().default(0),
+    failedLogins: integer("failed_logins").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_username_idx").on(t.username)],
+);
+
+export const images = pgTable("images", {
+  id: text("id").primaryKey(),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Dish = { ro: string; ru: string };
+
+/** One row per day × meal option: the dishes it contains, an optional note and photo. */
+export const meals = pgTable(
+  "meals",
+  {
+    id: serial("id").primaryKey(),
+    date: date("date", { mode: "string" }).notNull(),
+    option: text("option").$type<MealOption>().notNull(),
+    dishes: jsonb("dishes").$type<Dish[]>().notNull().default([]),
+    noteRo: text("note_ro"),
+    noteRu: text("note_ru"),
+    imageId: text("image_id").references(() => images.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("meals_date_option_idx").on(t.date, t.option)],
+);
+
+/** Per-week overrides, e.g. reopening the deadline for a week. */
+export const weeks = pgTable("weeks", {
+  weekStart: date("week_start", { mode: "string" }).primaryKey(),
+  /** Local Chișinău time "YYYY-MM-DDTHH:MM"; overrides the default deadline when set. */
+  deadline: text("deadline"),
+});
+
+/** Days with no catering (public holidays, company days off). */
+export const closedDays = pgTable("closed_days", {
+  date: date("date", { mode: "string" }).primaryKey(),
+  label: text("label").notNull().default(""),
+});
+
+/** A missing row for a day means: not filled in → no meal (treated as absent). */
+export const orders = pgTable(
+  "orders",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    choice: text("choice").$type<Choice>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set when someone other than the employee (accounting) changed it. */
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] }), index("orders_date_idx").on(t.date)],
+);
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});

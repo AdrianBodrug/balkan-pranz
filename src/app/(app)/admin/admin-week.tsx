@@ -1,0 +1,255 @@
+"use client";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Search, X, PencilLine } from "lucide-react";
+import type { Choice } from "@/lib/db/schema";
+import type { OrderCell } from "@/lib/data";
+import { formatDate } from "@/lib/dates";
+import { CHOICES, CHOICE_CODE, OPTION_STYLE } from "@/lib/meals";
+import type { DictKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/client";
+import { setChoiceForUser } from "@/app/actions/orders";
+import { OptionDot } from "@/components/meal-visual";
+import { Card, inputCls } from "@/components/ui";
+
+type Row = { id: number; name: string; department: string | null; cells: Record<string, OrderCell | undefined> };
+type Status = "all" | "complete" | "partial" | "none" | "absent";
+
+export function AdminWeek({
+  days,
+  closed,
+  rows: initialRows,
+  children,
+}: {
+  days: string[];
+  closed: Record<string, string | null>;
+  rows: Row[];
+  children: React.ReactNode;
+}) {
+  const { t, lang } = useT();
+  const router = useRouter();
+  const [rows, setRows] = useState(initialRows);
+  const [q, setQ] = useState("");
+  const [opt, setOpt] = useState<Choice | "">("");
+  const [day, setDay] = useState("");
+  const [status, setStatus] = useState<Status>("all");
+  const [edit, setEdit] = useState<{ row: Row; date: string } | null>(null);
+  const [, start] = useTransition();
+  const openDays = days.filter((d) => !closed[d]);
+
+  const info = (r: Row, scope = openDays) => {
+    const filled = scope.filter((d) => r.cells[d]).length;
+    return { filled, total: scope.length, absent: scope.some((d) => r.cells[d]?.choice === "absent") };
+  };
+
+  const stats = useMemo(() => {
+    let submitted = 0, meals = 0, absences = 0;
+    for (const r of rows) {
+      const i = info(r);
+      if (i.filled > 0) submitted++;
+      for (const d of openDays) {
+        const c = r.cells[d]?.choice;
+        if (c === "absent") absences++;
+        else if (c) meals++;
+      }
+    }
+    return { total: rows.length, submitted, missing: rows.length - submitted, meals, absences };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return rows.filter((r) => {
+      if (needle && !r.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(needle)) return false;
+      if (opt) {
+        const ds = day ? [day] : openDays;
+        if (!ds.some((d) => r.cells[d]?.choice === opt)) return false;
+      }
+      // With a day selected, the status filter looks at that day only.
+      const i = info(r, day ? [day] : openDays);
+      if (status === "complete" && i.filled !== i.total) return false;
+      if (status === "partial" && (i.filled === 0 || i.filled === i.total)) return false;
+      if (status === "none" && i.filled !== 0) return false;
+      if (status === "absent" && !i.absent) return false;
+      return true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, opt, day, status]);
+
+  function apply(row: Row, date: string, choice: Choice | null) {
+    const before = rows;
+    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: choice ? { choice, byOther: true } : undefined } } : r)));
+    setEdit(null);
+    start(async () => {
+      const res = await setChoiceForUser(row.id, [{ date, choice }]);
+      if (!res.ok) setRows(before);
+      else router.refresh();
+    });
+  }
+
+  const statCard = (label: string, value: number, onClick?: () => void, tone = "text-slate-900") => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className="rounded-2xl bg-white p-4 text-left ring-1 ring-slate-200/80 transition enabled:hover:ring-brand-300"
+    >
+      <div className="text-xs font-medium text-slate-500">{label}</div>
+      <div className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{value}</div>
+    </button>
+  );
+
+  const selectCls = `${inputCls} pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat`;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {statCard(t("admin.submitted"), stats.submitted, () => setStatus("all"))}
+        {statCard(t("admin.notSubmitted"), stats.missing, () => setStatus("none"), stats.missing ? "text-amber-600" : "text-slate-900")}
+        {statCard(t("admin.mealsOrdered"), stats.meals)}
+        {statCard(t("admin.absences"), stats.absences, () => setStatus("absent"))}
+      </div>
+
+      {children}
+
+      <section>
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_180px_200px]">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+            <input className={`${inputCls} pl-10`} placeholder={t("admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <select className={selectCls} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
+            <option value="">{t("admin.allOptions")}</option>
+            {CHOICES.map((c) => (
+              <option key={c} value={c}>{c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}</option>
+            ))}
+          </select>
+          <select className={selectCls} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
+            <option value="">{t("admin.allDays")}</option>
+            {openDays.map((d) => (
+              <option key={d} value={d}>{formatDate(d, lang, { weekday: "long", day: "numeric" })}</option>
+            ))}
+          </select>
+          <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("admin.filterStatus")}>
+            <option value="all">{t("admin.statusAll")}</option>
+            <option value="complete">{t("admin.statusComplete")}</option>
+            <option value="partial">{t("admin.statusPartial")}</option>
+            <option value="none">{t("admin.statusNone")}</option>
+            <option value="absent">{t("admin.statusAbsent")}</option>
+          </select>
+        </div>
+
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>{t("admin.showing", { n: filtered.length, total: rows.length })}</span>
+          <span className="flex flex-wrap items-center gap-3">
+            {CHOICES.map((c) => (
+              <span key={c} className="flex items-center gap-1">
+                <span className={`flex size-5 items-center justify-center rounded text-[10px] font-bold ring-1 ring-inset ${OPTION_STYLE[c].chip}`}>{CHOICE_CODE[c]}</span>
+                {c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}
+              </span>
+            ))}
+          </span>
+        </div>
+
+        <Card className="overflow-hidden">
+          <div className="max-h-[70vh] overflow-auto">
+            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+              <thead className="sticky top-0 z-10 bg-white">
+                <tr>
+                  <th className="sticky left-0 z-10 border-b border-slate-200 bg-white px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    {t("admin.name")}
+                  </th>
+                  {days.map((d) => (
+                    <th
+                      key={d}
+                      className={`border-b border-slate-200 px-2 py-3 text-center text-xs font-semibold tracking-wide uppercase ${day === d ? "bg-brand-50 text-brand-700" : "text-slate-500"}`}
+                    >
+                      {formatDate(d, lang, { weekday: "short", day: "numeric" })}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.id} className="group">
+                    <td className="sticky left-0 z-[1] border-b border-slate-100 bg-white px-4 py-2 font-medium whitespace-nowrap text-slate-800 group-hover:bg-slate-50">
+                      {r.name}
+                    </td>
+                    {days.map((d) => {
+                      const c = r.cells[d];
+                      return (
+                        <td key={d} className={`border-b border-slate-100 px-1.5 py-1.5 text-center group-hover:bg-slate-50 ${day === d ? "bg-brand-50/40" : ""}`}>
+                          {closed[d] ? (
+                            <span className="text-slate-300">·</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setEdit({ row: r, date: d })}
+                              title={t("admin.editCell")}
+                              className={`inline-flex h-8 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold ring-1 ring-inset transition hover:scale-105 ${
+                                c ? OPTION_STYLE[c.choice].chip : "bg-white text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
+                              }`}
+                            >
+                              {c ? CHOICE_CODE[c.choice] : "?"}
+                              {c?.byOther && <PencilLine className="size-3 opacity-60" />}
+                            </button>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={days.length + 1} className="px-4 py-10 text-center text-slate-500">
+                      {t("admin.noResults")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+          <PencilLine className="size-3.5" /> {t("admin.editHint")}
+        </p>
+      </section>
+
+      {edit && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center" onClick={() => setEdit(null)}>
+          <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-slate-900">{edit.row.name}</p>
+                <p className="text-sm text-slate-500 first-letter:uppercase">{formatDate(edit.date, lang)}</p>
+              </div>
+              <button className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" onClick={() => setEdit(null)} aria-label={t("close")}>
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {CHOICES.map((c) => {
+                const active = edit.row.cells[edit.date]?.choice === c;
+                return (
+                  <button
+                    key={c}
+                    onClick={() => apply(edit.row, edit.date, c)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-medium ring-1 ${active ? "bg-brand-50 text-brand-800 ring-brand-300" : "ring-slate-200 hover:bg-slate-50"}`}
+                  >
+                    <OptionDot option={c} />
+                    {c === "absent" ? t("opt.absent") : t(`opt.${c}` as DictKey)}
+                  </button>
+                );
+              })}
+              {edit.row.cells[edit.date] && (
+                <button onClick={() => apply(edit.row, edit.date, null)} className="w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-50">
+                  {t("order.clearDay")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

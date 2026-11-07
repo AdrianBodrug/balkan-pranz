@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- PLACEHOLDER app icon. Regenerate PNGs with `npm run icons` after replacing. -->
+  <rect width="512" height="512" fill="#0b4ea2"/>
+  <g transform="translate(256 256) scale(9) translate(-24 -24)">
+    <path d="M14 13h10.5c4.4 0 7.2 2.3 7.2 5.8 0 2.4-1.3 4.1-3.4 4.8 2.8.6 4.5 2.6 4.5 5.4 0 3.9-3 6-7.8 6H14V13zm5 9h4.6c2 0 3.1-.9 3.1-2.5s-1.1-2.4-3.1-2.4H19V22zm0 8.9h5.1c2.2 0 3.4-1 3.4-2.7s-1.2-2.7-3.4-2.7H19v5.4z" fill="#fff"/>
+  </g>
+</svg>
