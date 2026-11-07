@@ -37,7 +37,7 @@ const ro = {
   "unit.s": "s",
   "unit.min": "min",
   "unit.h": "h",
-  "login.help": "Nu ai parola? Adresează-te departamentului de contabilitate.",
+  "login.help": "Nu ai parolă sau ți-ai uitat-o? Adresează-te departamentului de contabilitate.",
   // order page
   "order.title": "Prânzul săptămânii",
   "order.deadlineOpen": "Poți alege până {when}",
@@ -433,6 +433,8 @@ const ro = {
   "account.groupKitchen": "Bucătărie",
   "account.groupAdmin": "Administrare",
   "account.groupSecurity": "Securitate",
+  "account.logoutTitle": "Ieși din cont?",
+  "account.logoutBody": "Data viitoare va trebui să te autentifici din nou cu utilizatorul și parola.",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -475,7 +477,7 @@ const ru: Record<DictKey, string> = {
   "unit.s": "сек",
   "unit.min": "мин",
   "unit.h": "ч",
-  "login.help": "Нет пароля? Обратитесь в бухгалтерию.",
+  "login.help": "Нет пароля или забыли его? Обратитесь в бухгалтерию.",
   "order.title": "Обед на неделю",
   "order.deadlineOpen": "Выбор открыт до {when}",
   "order.deadlineShort": "До {when}",
@@ -859,6 +861,8 @@ const ru: Record<DictKey, string> = {
   "account.groupKitchen": "Кухня",
   "account.groupAdmin": "Администрирование",
   "account.groupSecurity": "Безопасность",
+  "account.logoutTitle": "Выйти из аккаунта?",
+  "account.logoutBody": "В следующий раз нужно будет снова войти с логином и паролем.",
 };
 
 export const DICTS = { ro, ru, en } as const;

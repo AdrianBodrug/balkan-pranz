@@ -53,23 +53,23 @@ export function optionName(o: Pick<WeekOption, "key" | "nameRo" | "nameRu" | "na
 /**
  * dot: small swatch · chip: pale tint + text · tile: placeholder gradient ·
  * solid: strong fill (selected day; dark mode pins the usual -600 colour, since the theme lightens -600 there) ·
- * tick: pale circle + strong-coloured check on that fill.
+ * tick: pale circle + strong-coloured check on that fill · ring: outline of a selected card, same colour as solid.
  */
-export type OptionStyle = { dot: string; chip: string; tile: string; solid: string; tick: string };
+export type OptionStyle = { dot: string; chip: string; tile: string; solid: string; tick: string; ring: string };
 const BUILTIN_STYLE: Record<BuiltinKey | "absent", OptionStyle> = {
-  standard: { dot: "bg-brand", chip: "bg-brand-50 text-brand-700 ring-brand-200", tile: "from-brand-50 to-sky-100 text-brand-600", solid: "bg-brand", tick: "bg-brand-50 text-brand" },
-  obisnuit: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800 ring-amber-200", tile: "from-amber-50 to-orange-100 text-amber-600", solid: "bg-amber-500 dark:bg-[#d97706]", tick: "bg-amber-50 text-amber-600" },
-  dieta: { dot: "bg-teal-500", chip: "bg-teal-50 text-teal-800 ring-teal-200", tile: "from-teal-50 to-emerald-100 text-teal-600", solid: "bg-teal-600 dark:bg-[#0d9488]", tick: "bg-teal-50 text-teal-700" },
-  post: { dot: "bg-lime-600", chip: "bg-lime-50 text-lime-800 ring-lime-200", tile: "from-lime-50 to-green-100 text-lime-700", solid: "bg-lime-600 dark:bg-[#65a30d]", tick: "bg-lime-50 text-lime-700" },
-  absent: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-200", tile: "from-slate-50 to-slate-100 text-slate-500", solid: "bg-slate-500 dark:bg-[#475569]", tick: "bg-slate-100 text-slate-600" },
+  standard: { dot: "bg-brand", chip: "bg-brand-50 text-brand-700 ring-brand-200", tile: "from-brand-50 to-sky-100 text-brand-600", solid: "bg-brand", tick: "bg-brand-50 text-brand", ring: "ring-brand" },
+  obisnuit: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800 ring-amber-200", tile: "from-amber-50 to-orange-100 text-amber-600", solid: "bg-amber-500 dark:bg-[#d97706]", tick: "bg-amber-50 text-amber-600", ring: "ring-amber-500 dark:ring-[#d97706]" },
+  dieta: { dot: "bg-teal-500", chip: "bg-teal-50 text-teal-800 ring-teal-200", tile: "from-teal-50 to-emerald-100 text-teal-600", solid: "bg-teal-600 dark:bg-[#0d9488]", tick: "bg-teal-50 text-teal-700", ring: "ring-teal-600 dark:ring-[#0d9488]" },
+  post: { dot: "bg-lime-600", chip: "bg-lime-50 text-lime-800 ring-lime-200", tile: "from-lime-50 to-green-100 text-lime-700", solid: "bg-lime-600 dark:bg-[#65a30d]", tick: "bg-lime-50 text-lime-700", ring: "ring-lime-600 dark:ring-[#65a30d]" },
+  absent: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-200", tile: "from-slate-50 to-slate-100 text-slate-500", solid: "bg-slate-500 dark:bg-[#475569]", tick: "bg-slate-100 text-slate-600", ring: "ring-slate-500 dark:ring-[#475569]" },
 };
 // Literal class names so Tailwind generates them.
 const EXTRA_STYLES: OptionStyle[] = [
-  { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 ring-violet-200", tile: "from-violet-50 to-purple-100 text-violet-600", solid: "bg-violet-600 dark:bg-[#7c3aed]", tick: "bg-violet-50 text-violet-700" },
-  { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-800 ring-rose-200", tile: "from-rose-50 to-pink-100 text-rose-600", solid: "bg-rose-500", tick: "bg-rose-50 text-rose-600" },
-  { dot: "bg-cyan-500", chip: "bg-cyan-50 text-cyan-800 ring-cyan-200", tile: "from-cyan-50 to-sky-100 text-cyan-600", solid: "bg-cyan-600 dark:bg-[#0891b2]", tick: "bg-cyan-50 text-cyan-700" },
-  { dot: "bg-orange-500", chip: "bg-orange-50 text-orange-800 ring-orange-200", tile: "from-orange-50 to-amber-100 text-orange-600", solid: "bg-orange-500", tick: "bg-orange-50 text-orange-600" },
-  { dot: "bg-fuchsia-500", chip: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", tile: "from-fuchsia-50 to-pink-100 text-fuchsia-600", solid: "bg-fuchsia-600 dark:bg-[#c026d3]", tick: "bg-fuchsia-50 text-fuchsia-700" },
+  { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 ring-violet-200", tile: "from-violet-50 to-purple-100 text-violet-600", solid: "bg-violet-600 dark:bg-[#7c3aed]", tick: "bg-violet-50 text-violet-700", ring: "ring-violet-600 dark:ring-[#7c3aed]" },
+  { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-800 ring-rose-200", tile: "from-rose-50 to-pink-100 text-rose-600", solid: "bg-rose-500", tick: "bg-rose-50 text-rose-600", ring: "ring-rose-500" },
+  { dot: "bg-cyan-500", chip: "bg-cyan-50 text-cyan-800 ring-cyan-200", tile: "from-cyan-50 to-sky-100 text-cyan-600", solid: "bg-cyan-600 dark:bg-[#0891b2]", tick: "bg-cyan-50 text-cyan-700", ring: "ring-cyan-600 dark:ring-[#0891b2]" },
+  { dot: "bg-orange-500", chip: "bg-orange-50 text-orange-800 ring-orange-200", tile: "from-orange-50 to-amber-100 text-orange-600", solid: "bg-orange-500", tick: "bg-orange-50 text-orange-600", ring: "ring-orange-500" },
+  { dot: "bg-fuchsia-500", chip: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", tile: "from-fuchsia-50 to-pink-100 text-fuchsia-600", solid: "bg-fuchsia-600 dark:bg-[#c026d3]", tick: "bg-fuchsia-50 text-fuchsia-700", ring: "ring-fuchsia-600 dark:ring-[#c026d3]" },
 ];
 
 export function optionStyle(o: Pick<WeekOption, "key" | "colorIndex"> | undefined, key: string): OptionStyle {

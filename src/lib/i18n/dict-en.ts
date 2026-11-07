@@ -37,7 +37,7 @@ export const en: Record<DictKey, string> = {
   "unit.s": "s",
   "unit.min": "min",
   "unit.h": "h",
-  "login.help": "No password? Ask the accounting department.",
+  "login.help": "No password, or forgot it? Ask the accounting department.",
   "order.title": "Lunch this week",
   "order.deadlineOpen": "You can choose until {when}",
   "order.deadlineShort": "Until {when}",
@@ -421,4 +421,6 @@ export const en: Record<DictKey, string> = {
   "account.groupKitchen": "Kitchen",
   "account.groupAdmin": "Administration",
   "account.groupSecurity": "Security",
+  "account.logoutTitle": "Sign out?",
+  "account.logoutBody": "Next time you'll need to sign in again with your username and password.",
 };

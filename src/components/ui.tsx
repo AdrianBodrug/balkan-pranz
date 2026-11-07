@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "destructive";
 const base =
   "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none select-none";
 const variants: Record<Variant, string> = {
@@ -8,6 +8,8 @@ const variants: Record<Variant, string> = {
   secondary: "bg-card text-slate-800 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 active:bg-slate-100",
   ghost: "text-slate-600 hover:bg-slate-100 active:bg-slate-200",
   danger: "bg-card text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50",
+  // Solid red; dark mode pins the usual red because the theme lightens red-600 there.
+  destructive: "bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800 dark:bg-[#dc2626] dark:hover:bg-[#b91c1c]",
 };
 const sizes = { sm: "h-9 px-3", md: "h-11 px-4", lg: "h-12 px-5 text-base" };
 

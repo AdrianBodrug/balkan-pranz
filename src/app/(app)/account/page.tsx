@@ -1,20 +1,20 @@
 import Link from "next/link";
-import { ChevronRight, History, LogOut, Settings } from "lucide-react";
+import { ChevronRight, History, Settings } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import type { DictKey } from "@/lib/i18n";
-import { logout } from "@/app/actions/session";
 import { LangSwitch } from "@/components/lang-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { ReminderRow } from "@/components/reminders";
 import { getTheme } from "@/lib/theme";
 import { vapidPublicKey } from "@/lib/push";
-import { btn, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { DietNoteForm } from "./diet-note-form";
 import { PasswordSection } from "./password-section";
+import { LogoutButton } from "./logout-button";
 
 export const metadata = { title: "Cont" };
 
@@ -97,11 +97,7 @@ export default async function AccountPage() {
         <PasswordSection />
       </Group>
 
-      <form action={logout}>
-        <button className={btn("secondary", "lg", "w-full")}>
-          <LogOut className="size-5" /> {t("logout")}
-        </button>
-      </form>
+      <LogoutButton />
     </div>
   );
 }

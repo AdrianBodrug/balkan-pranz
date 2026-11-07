@@ -380,10 +380,11 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                           choose(active, opt);
                         }
                       }}
-                      className={`group relative flex overflow-hidden rounded-2xl bg-card text-left transition-all sm:flex-col ${
+                      className={`group relative flex overflow-hidden rounded-2xl text-left transition-all sm:flex-col ${
                         selected
-                          ? "ring-2 ring-brand shadow-lg shadow-brand/10"
-                          : `ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-brand-300 hover:shadow-md" : "opacity-60"}`
+                          ? // Same colours as the day tiles: the meal's light tint, outlined in its strong colour.
+                            `${optionStyle(ox.byKey.get(opt), opt).chip} ring-2 ${optionStyle(ox.byKey.get(opt), opt).ring} shadow-lg shadow-black/5`
+                          : `bg-card ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-slate-300 hover:shadow-md" : "opacity-60"}`
                       }`}
                     >
                       <div className="relative w-28 shrink-0 sm:w-full">
@@ -421,7 +422,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                       </div>
                       <span
                         className={`absolute top-3 right-3 flex size-6 items-center justify-center rounded-full transition-all ${
-                          selected ? "bg-brand text-white" : "bg-card/90 ring-1 ring-slate-300"
+                          selected ? `${optionStyle(ox.byKey.get(opt), opt).solid} text-white` : "bg-card/90 ring-1 ring-slate-300"
                         }`}
                       >
                         {selected && <Check className="size-4" strokeWidth={3} />}
@@ -476,22 +477,22 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                         >
                           <span
                             className={`relative block aspect-square w-full overflow-hidden rounded-[24px] transition-all ${
-                              on ? "ring-[3px] ring-brand" : `ring-1 ring-slate-200 ${can ? "group-hover:ring-brand-300" : ""}`
+                              on ? `ring-[3px] ${optionStyle(o, o.key).ring}` : `ring-1 ring-slate-200 ${can ? "group-hover:ring-slate-300" : ""}`
                             }`}
                           >
                             <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="size-full" />
                             <span
                               className={`absolute top-2 right-2 flex size-5 items-center justify-center rounded-full transition-colors ${
-                                on ? "bg-brand text-white" : "bg-white/80 ring-1 ring-slate-300"
+                                on ? `${optionStyle(o, o.key).solid} text-white` : "bg-white/80 ring-1 ring-slate-300"
                               }`}
                             >
                               {on && <Check className="size-3.5" strokeWidth={3} />}
                             </span>
                           </span>
                           <span className="w-full">
-                            <span className={`block truncate text-sm font-semibold ${on ? "text-brand-800" : "text-slate-800"}`}>{label(o.key)}</span>
+                            <span className="block truncate text-sm font-semibold text-slate-800">{label(o.key)}</span>
                             {on && picked ? (
-                              <span className="block truncate text-xs font-medium text-brand-700">{variantName(picked, lang)}</span>
+                              <span className="block truncate text-xs font-medium text-slate-600">{variantName(picked, lang)}</span>
                             ) : dishes ? (
                               <span className="block truncate text-xs text-slate-500">{dishes}</span>
                             ) : null}
