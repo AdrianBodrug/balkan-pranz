@@ -16,7 +16,7 @@ async function main() {
   for (const [file, size, pad] of out) {
     const inner = Math.round(size * (1 - pad * 2));
     const img = await sharp(src).resize(inner, inner).png().toBuffer();
-    await sharp({ create: { width: size, height: size, channels: 4, background: "#0b4ea2" } })
+    await sharp({ create: { width: size, height: size, channels: 4, background: "#ffffff" } })
       .composite([{ input: img, gravity: "center" }])
       .png()
       .toFile(file);

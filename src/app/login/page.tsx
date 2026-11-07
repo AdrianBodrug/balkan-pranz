@@ -18,7 +18,7 @@ export default async function LoginPage() {
         <LangSwitch />
       </div>
       <div className="relative mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 pb-16">
-        <Logo className="mb-10 h-12 w-auto self-start" />
+        <Logo className="mb-10 h-16 w-auto self-start" />
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("login.title")}</h1>
         <p className="mt-1 mb-8 text-slate-500">{t("login.subtitle")}</p>
         <LoginForm />

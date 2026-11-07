@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 /*
- * Brand colours — Balkan Pharmaceuticals blue (placeholder until the official value is confirmed).
+ * Brand colours — Balkan Pharmaceuticals blue, sampled from the company logo (#043b94).
  * Change --brand-* here and the whole app follows.
  */
 :root {
-  --brand-50: #eef5fc;
-  --brand-100: #d9e8f8;
-  --brand-200: #b5d2f1;
-  --brand-300: #84b3e6;
-  --brand-400: #4f8dd7;
-  --brand-500: #2a6fc6;
-  --brand-600: #0b4ea2;
-  --brand-700: #0a4188;
-  --brand-800: #0c376f;
-  --brand-900: #0e2f5b;
+  --brand-50: #eef3fb;
+  --brand-100: #d9e4f6;
+  --brand-200: #b3c8ec;
+  --brand-300: #81a2dc;
+  --brand-400: #4b78c6;
+  --brand-500: #1f56ad;
+  --brand-600: #043b94; /* Balkan Pharmaceuticals logo blue */
+  --brand-700: #03317c;
+  --brand-800: #052a66;
+  --brand-900: #072352;
   --background: #ffffff;
   --surface: #f6f8fb;
   --foreground: #0f172a;

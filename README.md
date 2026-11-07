@@ -48,9 +48,9 @@ Usernames are `firstname.lastname`, lowercase and without diacritics (e.g. `ana.
 
 ## Branding
 
-- Logo: replace `public/brand/logo.svg` (currently a placeholder) with the official logo.
-- App icon: replace `public/brand/icon.svg`, then run `npm run icons`.
-- Colours: `--brand-*` variables at the top of `src/app/globals.css`.
+- Logo: `public/brand/logo.svg` is the B|P mark, traced from the company logo (text and "Pro Health" label removed).
+- App icon: `public/brand/icon.svg` (the mark on white). After editing it, run `npm run icons`.
+- Colours: `--brand-*` variables at the top of `src/app/globals.css`. The main blue `#043b94` is sampled from the logo.
 
 ## Useful scripts
 

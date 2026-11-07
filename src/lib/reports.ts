@@ -27,7 +27,7 @@ export async function getWeekSummary(week: string) {
 }
 
 const FILL: Record<MealOption, string> = { standard: "FFDCE8F8", obisnuit: "FFFDECC8", dieta: "FFCCF0E8", post: "FFE4F3CC" };
-const BRAND = "FF0B4EA2";
+const BRAND = "FF043B94";
 
 function styleHeader(row: ExcelJS.Row) {
   row.font = { bold: true, color: { argb: "FFFFFFFF" } };
