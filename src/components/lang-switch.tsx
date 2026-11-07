@@ -3,6 +3,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setLanguage } from "@/app/actions/session";
 import { useT } from "@/lib/i18n/client";
+import { LANGS } from "@/lib/i18n";
 
 export function LangSwitch({ className = "" }: { className?: string }) {
   const { lang } = useT();
@@ -10,7 +11,7 @@ export function LangSwitch({ className = "" }: { className?: string }) {
   const [pending, start] = useTransition();
   return (
     <div className={`inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold ${pending ? "opacity-60" : ""} ${className}`}>
-      {(["ro", "ru"] as const).map((l) => (
+      {LANGS.map((l) => (
         <button
           key={l}
           type="button"

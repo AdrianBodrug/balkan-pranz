@@ -1,23 +1,27 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { isValidDate, weekdayIndex } from "@/lib/dates";
-import { isMealOption } from "@/lib/meals";
-import type { Dish, MealOption } from "@/lib/db/schema";
+import { isStaff } from "@/lib/roles";
+import { isValidDate, mondayOf, weekdayIndex } from "@/lib/dates";
+import { getWeekOptionsMap } from "@/lib/week-options";
+import type { Dish } from "@/lib/db/schema";
 import { sanitizeImage } from "@/lib/images";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
 
 async function menuEditor() {
   const me = await getCurrentUser();
-  return me && (me.role === "accounting" || me.role === "caterer") ? me : null;
+  return me && (isStaff(me.role) || me.role === "caterer") ? me : null;
 }
 
-function valid(date: string, option: string): option is MealOption {
-  return isValidDate(date) && weekdayIndex(date) <= 4 && isMealOption(option);
+/** A weekday whose week offers this option. */
+async function valid(date: string, option: string): Promise<boolean> {
+  if (!isValidDate(date) || weekdayIndex(date) > 4 || typeof option !== "string") return false;
+  const opts = (await getWeekOptionsMap([mondayOf(date)])).get(mondayOf(date))!;
+  return opts.some((o) => o.key === option);
 }
 
 function revalidate() {
@@ -30,7 +34,7 @@ export type MealInput = { dishesRo: string; dishesRu: string; noteRo: string; no
 
 export async function saveMeal(date: string, option: string, input: MealInput) {
   const me = await menuEditor();
-  if (!me || !valid(date, option)) return { ok: false as const };
+  if (!me || !(await valid(date, option))) return { ok: false as const };
   const ro = input.dishesRo.split("\n").map((s) => s.trim());
   const ru = input.dishesRu.split("\n").map((s) => s.trim());
   const dishes: Dish[] = [];
@@ -57,7 +61,7 @@ const MAX_BYTES = 3 * 1024 * 1024;
 
 export async function uploadMealImage(date: string, option: string, form: FormData) {
   const me = await menuEditor();
-  if (!me || !valid(date, option)) return { ok: false as const };
+  if (!me || !(await valid(date, option))) return { ok: false as const };
   const file = form.get("file");
   if (!(file instanceof File) || file.size > MAX_BYTES) return { ok: false as const };
   // Never store what the browser sent: decode and re-encode it (drops metadata, rejects non-images).
@@ -81,7 +85,7 @@ export async function uploadMealImage(date: string, option: string, form: FormDa
 
 export async function removeMealImage(date: string, option: string) {
   const me = await menuEditor();
-  if (!me || !valid(date, option)) return { ok: false as const };
+  if (!me || !(await valid(date, option))) return { ok: false as const };
   const [row] = await db
     .select({ imageId: schema.meals.imageId })
     .from(schema.meals)
@@ -96,4 +100,42 @@ export async function removeMealImage(date: string, option: string) {
   }
   revalidate();
   return { ok: true as const };
+}
+
+/**
+ * Copies one day's meal (dishes + descriptions and/or photo) to other days, for the same option only.
+ * Photos are duplicated so each day owns its copy (removing one never affects the others).
+ */
+export async function copyMealToDays(date: string, option: string, toDates: string[], what: { content: boolean; photo: boolean }) {
+  const me = await menuEditor();
+  if (!me || !(await valid(date, option))) return { ok: false as const };
+  const targets: string[] = [];
+  for (const d of [...new Set(toDates)]) if (d !== date && (await valid(d, option))) targets.push(d);
+  if (!targets.length || targets.length > 31 || (!what.content && !what.photo)) return { ok: false as const };
+  const [src] = await db.select().from(schema.meals).where(and(eq(schema.meals.date, date), eq(schema.meals.option, option)));
+  if (!src) return { ok: false as const };
+
+  const srcImage = what.photo && src.imageId ? (await db.select().from(schema.images).where(eq(schema.images.id, src.imageId)))[0] : null;
+  const existing = new Map(
+    (await db.select().from(schema.meals).where(and(inArray(schema.meals.date, targets), eq(schema.meals.option, option)))).map((m) => [m.date, m]),
+  );
+
+  for (const d of targets) {
+    const set: Partial<typeof schema.meals.$inferInsert> = { updatedAt: new Date() };
+    if (what.content) Object.assign(set, { dishes: src.dishes, noteRo: src.noteRo, noteRu: src.noteRu });
+    if (srcImage) {
+      const id = randomUUID();
+      await db.insert(schema.images).values({ id, mime: srcImage.mime, data: srcImage.data });
+      set.imageId = id;
+    }
+    await db
+      .insert(schema.meals)
+      .values({ date: d, option, ...set })
+      .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set });
+    const oldImage = existing.get(d)?.imageId;
+    if (srcImage && oldImage) await db.delete(schema.images).where(eq(schema.images.id, oldImage));
+  }
+  await logActivity({ action: "menu.copied", actor: me, details: { date, option, to: targets, ...what }, ip: await clientIp() });
+  revalidate();
+  return { ok: true as const, count: targets.length };
 }

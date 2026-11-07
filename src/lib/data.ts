@@ -4,7 +4,7 @@ import { db, schema } from "./db";
 import type { Choice, Dish, MealOption } from "./db/schema";
 import { workDays } from "./dates";
 
-export type MealInfo = { dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null };
+export type MealInfo = { dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null; updatedAt: string };
 export type DayMenu = { date: string; closed: string | null; meals: Partial<Record<MealOption, MealInfo>> };
 
 export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
@@ -17,13 +17,14 @@ export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
   return days.map((date) => {
     const m: DayMenu["meals"] = {};
     for (const row of meals.filter((r) => r.date === date)) {
-      m[row.option] = { dishes: row.dishes, noteRo: row.noteRo, noteRu: row.noteRu, imageId: row.imageId };
+      m[row.option] = { dishes: row.dishes, noteRo: row.noteRo, noteRu: row.noteRu, imageId: row.imageId, updatedAt: row.updatedAt.toISOString() };
     }
     return { date, closed: closedMap.has(date) ? closedMap.get(date) || "—" : null, meals: m };
   });
 }
 
-export type OrderCell = { choice: Choice; byOther: boolean };
+/** A day's main choice plus any opted-in extras. */
+export type OrderCell = { choice: Choice; byOther: boolean; extras?: string[] };
 
 /** Orders for a date range keyed by userId → date. */
 export async function getOrders(from: string, to: string, userId?: number) {
@@ -37,11 +38,25 @@ export async function getOrders(from: string, to: string, userId?: number) {
         userId ? eq(schema.orders.userId, userId) : undefined,
       ),
     );
+  const extras = await db
+    .select()
+    .from(schema.orderExtras)
+    .where(
+      and(
+        gte(schema.orderExtras.date, from),
+        lte(schema.orderExtras.date, to),
+        userId ? eq(schema.orderExtras.userId, userId) : undefined,
+      ),
+    );
   const map = new Map<number, Record<string, OrderCell>>();
   for (const r of rows) {
     const m = map.get(r.userId) ?? {};
-    m[r.date] = { choice: r.choice, byOther: r.updatedBy !== null && r.updatedBy !== r.userId };
+    m[r.date] = { choice: r.choice, byOther: r.updatedBy !== null && r.updatedBy !== r.userId, extras: [] };
     map.set(r.userId, m);
+  }
+  for (const x of extras) {
+    const cell = map.get(x.userId)?.[x.date];
+    if (cell) cell.extras!.push(x.optionKey);
   }
   return map;
 }
@@ -60,7 +75,7 @@ export async function getEaters() {
       and(
         eq(schema.users.active, true),
         eq(schema.users.ordersMeals, true),
-        inArray(schema.users.role, ["employee", "accounting"]),
+        inArray(schema.users.role, ["employee", "accounting", "admin"]),
       ),
     )
     .orderBy(asc(schema.users.lastName), asc(schema.users.firstName))

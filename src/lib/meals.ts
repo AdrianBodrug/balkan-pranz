@@ -1,29 +1,79 @@
-import type { Choice, MealOption } from "./db/schema";
+/**
+ * Meal options. Every week offers the four built-in options unless staff/catering customise it
+ * (rename, remove, or add main courses and opt-in extras). See WeekOption.
+ * Client-safe: no database access here.
+ */
+import type { Lang, T } from "./i18n";
 
-export const MEAL_OPTIONS: MealOption[] = ["standard", "obisnuit", "dieta", "post"];
-export const CHOICES: Choice[] = [...MEAL_OPTIONS, "absent"];
-
-export function isChoice(v: unknown): v is Choice {
-  return typeof v === "string" && (CHOICES as string[]).includes(v);
-}
-export function isMealOption(v: unknown): v is MealOption {
-  return typeof v === "string" && (MEAL_OPTIONS as string[]).includes(v);
-}
-
-/** Short codes used in compact grids and exports. */
-export const CHOICE_CODE: Record<Choice, string> = {
-  standard: "S",
-  obisnuit: "O",
-  dieta: "D",
-  post: "P",
-  absent: "—",
+export type OptionKind = "main" | "extra";
+export type WeekOption = {
+  key: string;
+  kind: OptionKind;
+  nameRo: string | null;
+  nameRu: string | null;
+  nameEn: string | null;
+  price: number | null;
+  /** Colour slot for added options (0, 1, 2 …); built-ins have fixed colours. */
+  colorIndex: number;
 };
 
-/** Tailwind classes per option (kept as literal strings so Tailwind picks them up). */
-export const OPTION_STYLE: Record<Choice, { dot: string; chip: string; tile: string }> = {
+export const ABSENT = "absent";
+export const BUILTIN_KEYS = ["standard", "obisnuit", "dieta", "post"] as const;
+export type BuiltinKey = (typeof BUILTIN_KEYS)[number];
+/** Kept for code that deals only with the four defaults (seed data, paper import, settings prices). */
+export const MEAL_OPTIONS: BuiltinKey[] = [...BUILTIN_KEYS];
+export const isBuiltin = (k: string): k is BuiltinKey => (BUILTIN_KEYS as readonly string[]).includes(k);
+
+export function defaultWeekOptions(): WeekOption[] {
+  return BUILTIN_KEYS.map((key) => ({ key, kind: "main", nameRo: null, nameRu: null, nameEn: null, price: null, colorIndex: 0 }));
+}
+
+/** Display name: the week's own name in this language, else another language, else the standard name. */
+export function optionName(o: Pick<WeekOption, "key" | "nameRo" | "nameRu" | "nameEn"> | undefined, key: string, lang: Lang, t: T): string {
+  if (key === ABSENT) return t("optShort.absent");
+  const own = o ? { ro: o.nameRo, ru: o.nameRu, en: o.nameEn }[lang] : null;
+  if (own) return own;
+  if (isBuiltin(key)) return t(`opt.${key}`);
+  return o?.nameRo || o?.nameRu || o?.nameEn || "—";
+}
+
+export type OptionStyle = { dot: string; chip: string; tile: string };
+const BUILTIN_STYLE: Record<BuiltinKey | "absent", OptionStyle> = {
   standard: { dot: "bg-brand", chip: "bg-brand-50 text-brand-700 ring-brand-200", tile: "from-brand-50 to-sky-100 text-brand-600" },
   obisnuit: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800 ring-amber-200", tile: "from-amber-50 to-orange-100 text-amber-600" },
   dieta: { dot: "bg-teal-500", chip: "bg-teal-50 text-teal-800 ring-teal-200", tile: "from-teal-50 to-emerald-100 text-teal-600" },
   post: { dot: "bg-lime-600", chip: "bg-lime-50 text-lime-800 ring-lime-200", tile: "from-lime-50 to-green-100 text-lime-700" },
   absent: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-200", tile: "from-slate-50 to-slate-100 text-slate-500" },
 };
+// Literal class names so Tailwind generates them.
+const EXTRA_STYLES: OptionStyle[] = [
+  { dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 ring-violet-200", tile: "from-violet-50 to-purple-100 text-violet-600" },
+  { dot: "bg-rose-500", chip: "bg-rose-50 text-rose-800 ring-rose-200", tile: "from-rose-50 to-pink-100 text-rose-600" },
+  { dot: "bg-cyan-500", chip: "bg-cyan-50 text-cyan-800 ring-cyan-200", tile: "from-cyan-50 to-sky-100 text-cyan-600" },
+  { dot: "bg-orange-500", chip: "bg-orange-50 text-orange-800 ring-orange-200", tile: "from-orange-50 to-amber-100 text-orange-600" },
+  { dot: "bg-fuchsia-500", chip: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", tile: "from-fuchsia-50 to-pink-100 text-fuchsia-600" },
+];
+
+export function optionStyle(o: Pick<WeekOption, "key" | "colorIndex"> | undefined, key: string): OptionStyle {
+  if (key === ABSENT || isBuiltin(key)) return BUILTIN_STYLE[key as BuiltinKey | "absent"];
+  return EXTRA_STYLES[(o?.colorIndex ?? 0) % EXTRA_STYLES.length];
+}
+
+/** Short code for compact grids: S/O/D/P for built-ins, initials for added options. */
+export function optionCode(o: WeekOption | undefined, key: string, lang: Lang, t: T): string {
+  const fixed: Record<string, string> = { standard: "S", obisnuit: "O", dieta: "D", post: "P", absent: "—" };
+  if (fixed[key] && !(o && (o.nameRo || o.nameRu || o.nameEn))) return fixed[key];
+  const words = optionName(o, key, lang, t).split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : words[0]?.slice(0, 2) ?? "?").toUpperCase();
+}
+
+/** Lookup helpers for a week's list. */
+export function indexOptions(list: WeekOption[]) {
+  const byKey = new Map(list.map((o) => [o.key, o]));
+  return {
+    list,
+    byKey,
+    mains: list.filter((o) => o.kind === "main"),
+    extras: list.filter((o) => o.kind === "extra"),
+  };
+}

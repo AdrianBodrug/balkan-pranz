@@ -5,10 +5,9 @@ import { Search, X, PencilLine } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { CHOICES, CHOICE_CODE, OPTION_STYLE } from "@/lib/meals";
-import type { DictKey } from "@/lib/i18n";
+import { ABSENT, indexOptions, optionCode, optionName, optionStyle, type WeekOption } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
-import { setChoiceForUser } from "@/app/actions/orders";
+import { setChoiceForUser, setExtraForUser } from "@/app/actions/orders";
 import { OptionDot } from "@/components/meal-visual";
 import { Card, inputCls } from "@/components/ui";
 
@@ -19,21 +18,27 @@ export function AdminWeek({
   days,
   closed,
   rows: initialRows,
+  options,
   children,
 }: {
   days: string[];
   closed: Record<string, string | null>;
+  options: WeekOption[];
   rows: Row[];
   children: React.ReactNode;
 }) {
   const { t, lang } = useT();
+  const ox = indexOptions(options);
+  const choiceKeys = [...ox.mains.map((o) => o.key), ABSENT];
+  const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
   const router = useRouter();
   const [rows, setRows] = useState(initialRows);
   const [q, setQ] = useState("");
   const [opt, setOpt] = useState<Choice | "">("");
   const [day, setDay] = useState("");
   const [status, setStatus] = useState<Status>("all");
-  const [edit, setEdit] = useState<{ row: Row; date: string } | null>(null);
+  const [editKey, setEdit] = useState<{ id: number; date: string } | null>(null);
+  const edit = editKey ? { row: rows.find((r) => r.id === editKey.id)!, date: editKey.date } : null;
   const [, start] = useTransition();
   const openDays = days.filter((d) => !closed[d]);
 
@@ -63,7 +68,7 @@ export function AdminWeek({
       if (needle && !r.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(needle)) return false;
       if (opt) {
         const ds = day ? [day] : openDays;
-        if (!ds.some((d) => r.cells[d]?.choice === opt)) return false;
+        if (!ds.some((d) => r.cells[d]?.choice === opt || (r.cells[d]?.extras ?? []).includes(opt))) return false;
       }
       // With a day selected, the status filter looks at that day only.
       const i = info(r, day ? [day] : openDays);
@@ -78,10 +83,24 @@ export function AdminWeek({
 
   function apply(row: Row, date: string, choice: Choice | null) {
     const before = rows;
-    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: choice ? { choice, byOther: true } : undefined } } : r)));
-    setEdit(null);
+    const keepExtras = choice && choice !== ABSENT ? (row.cells[date]?.extras ?? []) : [];
+    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: choice ? { choice, byOther: true, extras: keepExtras } : undefined } } : r)));
+    if (!ox.extras.length || !choice || choice === ABSENT) setEdit(null);
     start(async () => {
       const res = await setChoiceForUser(row.id, [{ date, choice }]);
+      if (!res.ok) setRows(before);
+      else router.refresh();
+    });
+  }
+
+  function toggleExtra(row: Row, date: string, key: string, on: boolean) {
+    const before = rows;
+    const cell = row.cells[date];
+    if (!cell) return;
+    const extras = on ? [...(cell.extras ?? []), key] : (cell.extras ?? []).filter((x) => x !== key);
+    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: { ...cell, extras } } } : r)));
+    start(async () => {
+      const res = await setExtraForUser(row.id, date, key, on);
       if (!res.ok) setRows(before);
       else router.refresh();
     });
@@ -120,8 +139,8 @@ export function AdminWeek({
           </div>
           <select className={selectCls} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
             <option value="">{t("admin.allOptions")}</option>
-            {CHOICES.map((c) => (
-              <option key={c} value={c}>{c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}</option>
+            {[...choiceKeys, ...ox.extras.map((o) => o.key)].map((c) => (
+              <option key={c} value={c}>{label(c)}{ox.byKey.get(c)?.kind === "extra" ? " (+)" : ""}</option>
             ))}
           </select>
           <select className={selectCls} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
@@ -142,10 +161,12 @@ export function AdminWeek({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{t("admin.showing", { n: filtered.length, total: rows.length })}</span>
           <span className="flex flex-wrap items-center gap-3">
-            {CHOICES.map((c) => (
+            {[...ox.mains.map((o) => o.key), ...ox.extras.map((o) => o.key), ABSENT].map((c) => (
               <span key={c} className="flex items-center gap-1">
-                <span className={`flex size-5 items-center justify-center rounded text-[10px] font-bold ring-1 ring-inset ${OPTION_STYLE[c].chip}`}>{CHOICE_CODE[c]}</span>
-                {c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}
+                <span className={`flex h-5 min-w-5 items-center justify-center rounded px-0.5 text-[10px] font-bold ring-1 ring-inset ${optionStyle(ox.byKey.get(c), c).chip}`}>
+                  {ox.byKey.get(c)?.kind === "extra" ? "+" : ""}{optionCode(ox.byKey.get(c), c, lang, t)}
+                </span>
+                {label(c)}
               </span>
             ))}
           </span>
@@ -184,13 +205,14 @@ export function AdminWeek({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setEdit({ row: r, date: d })}
+                              onClick={() => setEdit({ id: r.id, date: d })}
                               title={t("admin.editCell")}
                               className={`inline-flex h-8 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold ring-1 ring-inset transition hover:scale-105 ${
-                                c ? OPTION_STYLE[c.choice].chip : "bg-card text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
+                                c ? optionStyle(ox.byKey.get(c.choice), c.choice).chip : "bg-card text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
                               }`}
                             >
-                              {c ? CHOICE_CODE[c.choice] : "?"}
+                              {c ? optionCode(ox.byKey.get(c.choice), c.choice, lang, t) : "?"}
+                              {c?.extras?.length ? <span className="font-semibold opacity-70">+{c.extras.length}</span> : null}
                               {c?.byOther && <PencilLine className="size-3 opacity-60" />}
                             </button>
                           )}
@@ -228,7 +250,7 @@ export function AdminWeek({
               </button>
             </div>
             <div className="space-y-1.5">
-              {CHOICES.map((c) => {
+              {choiceKeys.map((c) => {
                 const active = edit.row.cells[edit.date]?.choice === c;
                 return (
                   <button
@@ -236,11 +258,30 @@ export function AdminWeek({
                     onClick={() => apply(edit.row, edit.date, c)}
                     className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-medium ring-1 ${active ? "bg-brand-50 text-brand-800 ring-brand-300" : "ring-slate-200 hover:bg-slate-50"}`}
                   >
-                    <OptionDot option={c} />
-                    {c === "absent" ? t("opt.absent") : t(`opt.${c}` as DictKey)}
+                    <OptionDot option={c} opt={ox.byKey.get(c)} />
+                    {c === ABSENT ? t("opt.absent") : label(c)}
                   </button>
                 );
               })}
+              {ox.extras.length > 0 && (
+                <div className="mt-3 border-t border-slate-200 pt-3">
+                  <p className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{t("order.extras")}</p>
+                  {ox.extras.map((o) => {
+                    const cell = edit.row.cells[edit.date];
+                    const can = !!cell && cell.choice !== ABSENT;
+                    const on = !!cell?.extras?.includes(o.key);
+                    return (
+                      <label key={o.key} className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${can ? "cursor-pointer hover:bg-slate-50" : "opacity-50"}`}>
+                        <input type="checkbox" className="size-4 accent-brand" checked={on} disabled={!can} onChange={(e) => toggleExtra(edit.row, edit.date, o.key, e.target.checked)} />
+                        <OptionDot option={o.key} opt={o} /> {label(o.key)}
+                      </label>
+                    );
+                  })}
+                  {!edit.row.cells[edit.date] || edit.row.cells[edit.date]?.choice === ABSENT ? (
+                    <p className="px-1 text-xs text-slate-500">{t("order.extrasNeedLunch")}</p>
+                  ) : null}
+                </div>
+              )}
               {edit.row.cells[edit.date] && (
                 <button onClick={() => apply(edit.row, edit.date, null)} className="w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-50">
                   {t("order.clearDay")}

@@ -11,6 +11,7 @@ import {
   primaryKey,
   customType,
   index,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
@@ -22,11 +23,15 @@ const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
   },
 });
 
-/** employee = orders meals · accounting = admin (also orders meals) · caterer = menu + order lists only */
-export type Role = "employee" | "accounting" | "caterer";
-/** Meal options as printed on the weekly paper form. */
-export type MealOption = "standard" | "obisnuit" | "dieta" | "post";
-export type Choice = MealOption | "absent";
+/** employee = orders lunch · accounting / admin = /admin pages (admin also manages staff accounts) · caterer = menu + order lists */
+export type Role = "employee" | "accounting" | "admin" | "caterer";
+/**
+ * Option key. Built-in: "standard" | "obisnuit" | "dieta" | "post" (the paper form's columns);
+ * options added for a specific week get keys like "x-3fa9c2d1".
+ */
+export type MealOption = string;
+/** A day's main choice: a main option key, or "absent". */
+export type Choice = string;
 
 export const users = pgTable(
   "users",
@@ -143,3 +148,39 @@ export const loginAttempts = pgTable("login_attempts", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The meal options offered in a given week. No rows for a week = the four defaults.
+ * kind "main": people pick one per day · kind "extra": optional add-on (e.g. dessert) on top of lunch.
+ * Names are optional overrides; built-in options fall back to their standard translated names.
+ */
+export const weekOptions = pgTable(
+  "week_options",
+  {
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    key: text("key").notNull(),
+    kind: text("kind").$type<"main" | "extra">().notNull().default("main"),
+    nameRo: text("name_ro"),
+    nameRu: text("name_ru"),
+    nameEn: text("name_en"),
+    position: integer("position").notNull().default(0),
+    /** MDL, for reports. Built-in options without a price use the prices from Settings. */
+    price: doublePrecision("price"),
+  },
+  (t) => [primaryKey({ columns: [t.weekStart, t.key] })],
+);
+
+/** Extras (kind "extra" options) someone opted into for a day. */
+export const orderExtras = pgTable(
+  "order_extras",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    optionKey: text("option_key").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date, t.optionKey] }), index("order_extras_date_idx").on(t.date)],
+);

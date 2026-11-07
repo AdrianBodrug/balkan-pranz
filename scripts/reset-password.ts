@@ -7,7 +7,7 @@
  * when it isn't set. Prints the new password once, in your terminal only. The person must
  * change it after logging in; any open sessions of that account are signed out.
  */
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db, dbKind, schema } from "../src/lib/db";
 import { generatePassword, hashPassword } from "../src/lib/passwords";
 import { logActivity } from "../src/lib/activity";
@@ -42,7 +42,7 @@ async function main() {
     const admins = await db
       .select({ username: schema.users.username })
       .from(schema.users)
-      .where(eq(schema.users.role, "accounting"));
+      .where(inArray(schema.users.role, ["accounting", "admin"]));
     console.error(`No account "${username}". Accounting accounts: ${admins.map((a) => a.username).join(", ") || "none"}`);
     process.exit(1);
   }

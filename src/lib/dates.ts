@@ -80,23 +80,26 @@ export function addMonths(month: string, n: number): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 }
 
-const LOCALE = { ro: "ro-MD", ru: "ru-RU" } as const;
+type Lang = "ro" | "ru" | "en";
+const LOCALE: Record<Lang, string> = { ro: "ro-MD", ru: "ru-RU", en: "en-GB" };
+/** Intl locale for the interface language. */
+export const localeFor = (lang: Lang) => LOCALE[lang];
 
 export function formatDate(
   date: string,
-  lang: "ro" | "ru",
+  lang: Lang,
   opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" },
 ) {
   return new Intl.DateTimeFormat(LOCALE[lang], { ...opts, timeZone: "UTC" }).format(toUTC(date));
 }
 
-export function formatDateTime(local: string, lang: "ro" | "ru") {
+export function formatDateTime(local: string, lang: Lang) {
   // local = "YYYY-MM-DDTHH:MM"
   const day = formatDate(local.slice(0, 10), lang, { weekday: "long", day: "numeric", month: "long" });
   return `${day}, ${local.slice(11, 16)}`;
 }
 
-export function formatWeekRange(weekStart: string, lang: "ro" | "ru") {
+export function formatWeekRange(weekStart: string, lang: Lang) {
   const end = addDays(weekStart, 4);
   const sameMonth = weekStart.slice(5, 7) === end.slice(5, 7);
   const a = formatDate(weekStart, lang, sameMonth ? { day: "numeric" } : { day: "numeric", month: "long" });
@@ -104,7 +107,7 @@ export function formatWeekRange(weekStart: string, lang: "ro" | "ru") {
   return `${a} – ${b}`;
 }
 
-export function formatMonth(month: string, lang: "ro" | "ru") {
+export function formatMonth(month: string, lang: Lang) {
   const s = formatDate(`${month}-01`, lang, { month: "long", year: "numeric" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

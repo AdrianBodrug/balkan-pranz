@@ -4,18 +4,23 @@ import { Check, CircleAlert, Info, Lock, Repeat, UserX, X } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { DayMenu, OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { MEAL_OPTIONS, OPTION_STYLE } from "@/lib/meals";
+import { ABSENT, indexOptions, isBuiltin, optionName, optionStyle, type WeekOption } from "@/lib/meals";
 import { pick, type DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
-import { saveMyChoices } from "@/app/actions/orders";
+import { saveMyChoices, saveMyExtra } from "@/app/actions/orders";
 import { MealVisual, OptionDot } from "@/components/meal-visual";
 import { btn, Card } from "@/components/ui";
 
-type Props = { week: string; menu: DayMenu[]; initial: Record<string, OrderCell>; open: boolean };
+type Props = { week: string; menu: DayMenu[]; initial: Record<string, OrderCell>; open: boolean; options: WeekOption[] };
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
-export function OrderWeek({ menu, initial, open }: Props) {
+export function OrderWeek({ menu, initial, open, options }: Props) {
   const { t, lang } = useT();
+  const ox = indexOptions(options);
+  const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
+  const [extras, setExtras] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries(Object.entries(initial).map(([d, c]) => [d, c.extras ?? []])),
+  );
   const [choices, setChoices] = useState<Record<string, Choice | undefined>>(() =>
     Object.fromEntries(Object.entries(initial).map(([d, c]) => [d, c.choice])),
   );
@@ -44,15 +49,36 @@ export function OrderWeek({ menu, initial, open }: Props) {
     const next = { ...choices };
     for (const e of entries) next[e.date] = e.choice ?? undefined;
     setChoices(next);
+    const extrasBefore = extras;
+    const cleared = entries.filter((e) => e.choice === null || e.choice === ABSENT).map((e) => e.date);
+    if (cleared.length) setExtras((x) => ({ ...x, ...Object.fromEntries(cleared.map((d) => [d, []])) }));
     startSave(async () => {
       const res = await saveMyChoices(entries).catch(() => ({ ok: false as const, error: "invalid" as const }));
       if (res.ok) flash({ kind: "ok", text: t("order.saved") });
       else {
         setChoices(before);
+        setExtras(extrasBefore);
         flash({ kind: "error", text: res.error === "closed" ? t("order.deadlineClosed") : t("order.saveError") });
       }
     });
     return next;
+  }
+
+  function toggleExtra(date: string, key: string, on: boolean) {
+    if (!open) return;
+    const before = extras;
+    setExtras((x) => ({ ...x, [date]: on ? [...(x[date] ?? []), key] : (x[date] ?? []).filter((k) => k !== key) }));
+    startSave(async () => {
+      const res = await saveMyExtra(date, key, on).catch(() => ({ ok: false as const, error: "invalid" as const }));
+      if (res.ok) flash({ kind: "ok", text: t("order.saved") });
+      else {
+        setExtras(before);
+        flash({
+          kind: "error",
+          text: res.error === "closed" ? t("order.deadlineClosed") : res.error === "needsLunch" ? t("order.extrasNeedLunch") : t("order.saveError"),
+        });
+      }
+    });
   }
 
   function choose(dayIdx: number, choice: Choice) {
@@ -60,7 +86,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
     const day = menu[dayIdx];
     const wasEmpty = !choices[day.date];
     const next = save([{ date: day.date, choice }]);
-    if (wasEmpty) {
+    if (wasEmpty && (ox.extras.length === 0 || choice === ABSENT)) {
       const nextIdx = menu.findIndex((d, i) => i > dayIdx && !d.closed && !next[d.date]);
       if (nextIdx >= 0) {
         clearTimeout(advanceTimer.current);
@@ -105,7 +131,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                     {d.closed ? (
                       <span className={`text-[10px] ${isActive ? "text-brand-100" : "text-slate-400"}`}>—</span>
                     ) : c ? (
-                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-card" : OPTION_STYLE[c].dot}`}>
+                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-card" : optionStyle(ox.byKey.get(c), c).dot}`}>
                         <Check className={`size-3 ${isActive ? "text-brand" : "text-white"}`} strokeWidth={3} />
                       </span>
                     ) : (
@@ -152,7 +178,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                 </div>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                {MEAL_OPTIONS.map((opt) => {
+                {ox.mains.map(({ key: opt }) => {
                   const meal = day.meals[opt];
                   const selected = current === opt;
                   const note = meal ? pick(lang, meal.noteRo, meal.noteRu) : "";
@@ -177,7 +203,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                       }`}
                     >
                       <div className="relative w-28 shrink-0 sm:w-full">
-                        <MealVisual option={opt} imageId={meal?.imageId} className="h-full min-h-28 w-full sm:h-36" />
+                        <MealVisual option={opt} opt={ox.byKey.get(opt)} imageId={meal?.imageId} className="h-full min-h-28 w-full sm:h-36" />
                         {meal?.imageId && (
                           <button
                             type="button"
@@ -192,8 +218,8 @@ export function OrderWeek({ menu, initial, open }: Props) {
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
                         <div className="flex items-center gap-2 pr-7">
-                          <OptionDot option={opt} />
-                          <h3 className="font-semibold text-slate-900">{t(`opt.${opt}` as DictKey)}</h3>
+                          <OptionDot option={opt} opt={ox.byKey.get(opt)} />
+                          <h3 className="font-semibold text-slate-900">{label(opt)}</h3>
                         </div>
                         {meal && meal.dishes.length > 0 ? (
                           <ul className="mt-2 space-y-1 text-sm text-slate-700">
@@ -204,9 +230,9 @@ export function OrderWeek({ menu, initial, open }: Props) {
                               </li>
                             ))}
                           </ul>
-                        ) : (
+                        ) : isBuiltin(opt) ? (
                           <p className="mt-1.5 text-sm text-slate-500">{t(`optDesc.${opt}` as DictKey)}</p>
-                        )}
+                        ) : null}
                         {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
                       </div>
                       <span
@@ -241,6 +267,45 @@ export function OrderWeek({ menu, initial, open }: Props) {
                 {current === "absent" && <Check className="size-5 text-slate-700" strokeWidth={3} />}
               </button>
 
+              {ox.extras.length > 0 && (
+                <div className="mt-5">
+                  <h3 className="mb-2 text-sm font-semibold text-slate-700">{t("order.extras")}</h3>
+                  {(!current || current === ABSENT) && <p className="mb-2 text-xs text-slate-500">{t("order.extrasNeedLunch")}</p>}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {ox.extras.map((o) => {
+                      const meal = day.meals[o.key];
+                      const on = (extras[day.date] ?? []).includes(o.key);
+                      const can = open && !!current && current !== ABSENT;
+                      return (
+                        <label
+                          key={o.key}
+                          className={`relative flex overflow-hidden rounded-2xl bg-card transition-all ${
+                            on ? "ring-2 ring-brand" : `ring-1 ring-slate-200 ${can ? "cursor-pointer hover:ring-brand-300" : "opacity-60"}`
+                          }`}
+                        >
+                          <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="h-auto min-h-20 w-24 shrink-0" />
+                          <span className="min-w-0 flex-1 p-3.5">
+                            <span className="flex items-center gap-2 pr-7 font-semibold text-slate-900">
+                              <OptionDot option={o.key} opt={o} /> {label(o.key)}
+                            </span>
+                            {meal && meal.dishes.length > 0 && (
+                              <span className="mt-1 block text-sm text-slate-600">{meal.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ")}</span>
+                            )}
+                          </span>
+                          <input
+                            type="checkbox"
+                            className="absolute top-3 right-3 size-5 accent-brand"
+                            checked={on}
+                            disabled={!can}
+                            onChange={(e) => toggleExtra(day.date, o.key, e.target.checked)}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {initial[day.date]?.byOther && initial[day.date]?.choice === current && (
                 <p className="mt-2 text-xs text-slate-500">{t("order.changedByAccounting")}</p>
               )}
@@ -270,8 +335,11 @@ export function OrderWeek({ menu, initial, open }: Props) {
                       <span className="text-slate-400">{t("order.closedDay")}</span>
                     ) : c ? (
                       <span className="flex min-w-0 items-center gap-2 font-medium text-slate-800">
-                        <OptionDot option={c} />
-                        <span className="truncate">{c === "absent" ? t("optShort.absent") : t(`opt.${c}` as DictKey)}</span>
+                        <OptionDot option={c} opt={ox.byKey.get(c)} />
+                        <span className="truncate">
+                          {label(c)}
+                          {(extras[d.date] ?? []).map((x) => ` + ${label(x)}`).join("")}
+                        </span>
                       </span>
                     ) : (
                       <span className="text-amber-600">{t("notFilled")}</span>

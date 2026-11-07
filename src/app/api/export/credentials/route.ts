@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isStaff } from "@/lib/roles";
 import { generatePassword, hashPassword } from "@/lib/passwords";
 import { xlsxResponse } from "@/lib/reports";
 import { todayLocal } from "@/lib/dates";
@@ -16,7 +17,7 @@ import { clearAttemptsForUser } from "@/lib/login-limit";
  */
 export async function POST(req: Request) {
   const me = await getCurrentUser();
-  if (!me || me.role !== "accounting") return new Response("Forbidden", { status: 403 });
+  if (!me || !isStaff(me.role)) return new Response("Forbidden", { status: 403 });
   // Same-origin check: this endpoint changes data.
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== new URL(req.url).host) return new Response("Forbidden", { status: 403 });

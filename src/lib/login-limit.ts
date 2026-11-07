@@ -21,7 +21,7 @@ const ADMIN_CAP = 24 * 60 * M;
 const RESET_AFTER = 24 * 60 * M;
 
 export type Tier = "standard" | "admin";
-export const tierFor = (role: Role | undefined): Tier => (role === "accounting" ? "admin" : "standard");
+export const tierFor = (role: Role | undefined): Tier => (role === "accounting" || role === "admin" ? "admin" : "standard");
 
 /** Length of the n-th lock (1-based). */
 export function lockDuration(tier: Tier, level: number): number {

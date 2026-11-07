@@ -4,8 +4,7 @@ import { getT } from "@/lib/i18n/server";
 import { addDays, formatDate, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
 import { getWeekStatus } from "@/lib/settings";
 import { getWeekSummary } from "@/lib/reports";
-import { MEAL_OPTIONS } from "@/lib/meals";
-import type { DictKey } from "@/lib/i18n";
+import { optionName } from "@/lib/meals";
 import { DayCounts } from "@/components/day-counts";
 import { OptionDot } from "@/components/meal-visual";
 import { WeekNav } from "@/components/week-nav";
@@ -54,19 +53,23 @@ export default async function CateringPage({ searchParams }: { searchParams: Pro
                 <p className="text-sm text-slate-500">{t("order.closedDay")}</p>
               ) : (
                 <div className="space-y-3">
-                  {MEAL_OPTIONS.map((o) => {
-                    const names = s.rows.filter((r) => r.cells[d]?.choice === o).map((r) => r.name);
+                  {s.options.map((opt) => {
+                    const o = opt.key;
+                    const names = s.rows
+                      .filter((r) => r.cells[d]?.choice === o || (r.cells[d]?.extras ?? []).includes(o))
+                      .map((r) => r.name);
                     if (!names.length) return null;
                     return (
                       <div key={o}>
                         <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                          <OptionDot option={o} /> {t(`opt.${o}` as DictKey)} <span className="text-slate-400">· {names.length}</span>
+                          <OptionDot option={o} opt={opt} /> {optionName(opt, o, lang, t)}
+                          {opt.kind === "extra" && " +"} <span className="text-slate-400">· {names.length}</span>
                         </p>
                         <p className="mt-1 text-sm leading-relaxed text-slate-600">{names.join(", ")}</p>
                       </div>
                     );
                   })}
-                  {MEAL_OPTIONS.every((o) => !s.counts[d][o]) && <p className="text-sm text-slate-500">{t("cat.nobody")}</p>}
+                  {s.options.every((o) => !s.counts[d][o.key]) && <p className="text-sm text-slate-500">{t("cat.nobody")}</p>}
                 </div>
               )}
             </Card>

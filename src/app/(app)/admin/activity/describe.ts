@@ -2,8 +2,15 @@ import { addDays, formatDate, formatDateTime, formatMonth, formatWeekRange } fro
 import type { DictKey, Lang, T } from "@/lib/i18n";
 
 type Details = Record<string, unknown> | null;
-const optLabel = (t: T, o: unknown) =>
-  o === null || o === undefined ? t("notFilled") : o === "absent" ? t("optShort.absent") : t(`opt.${o}` as DictKey);
+/** Option name: built-ins are translated; added options use the name stored with the entry. */
+const optLabel = (t: T, o: unknown, labels?: unknown) =>
+  o === null || o === undefined
+    ? t("notFilled")
+    : o === "absent"
+      ? t("optShort.absent")
+      : ["standard", "obisnuit", "dieta", "post"].includes(String(o))
+        ? t(`opt.${o}` as DictKey)
+        : ((labels as Record<string, string> | undefined)?.[String(o)] ?? "—");
 const day = (d: unknown, lang: Lang) => formatDate(String(d), lang, { weekday: "short", day: "numeric", month: "short" });
 
 function value(t: T, field: string, v: unknown) {
@@ -27,8 +34,14 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
     case "order.changed":
     case "order.override":
       return ((d.changes as { date: string; from: unknown; to: unknown }[]) ?? [])
-        .map((c) => `${day(c.date, lang)}: ${optLabel(t, c.from)} → ${optLabel(t, c.to)}`)
+        .map((c) => `${day(c.date, lang)}: ${optLabel(t, c.from, d.labels)} → ${optLabel(t, c.to, d.labels)}`)
         .join(" · ");
+    case "order.imported":
+      return t("act.imported", { week: formatWeekRange(String(d.week), lang), n: Number(d.count) });
+    case "order.extra":
+      return `${day(d.date, lang)}: ${d.on ? "+" : "−"} ${optLabel(t, d.key, d.labels)}`;
+    case "menu.options":
+      return `${formatWeekRange(String(d.weekStart), lang)} · ${t(`act.opt.${d.change}` as DictKey)}${d.name ? `: ${d.name}` : ""}`;
     case "user.created":
       return `${d.username} · ${value(t, "role", d.role)}`;
     case "user.updated":
@@ -39,6 +52,8 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
       return t("act.accounts", { n: Number(d.count) });
     case "menu.saved":
       return `${day(d.date, lang)} · ${optLabel(t, d.option)}${(d.dishes as string[])?.length ? `: ${(d.dishes as string[]).join(", ")}` : ""}`;
+    case "menu.copied":
+      return `${day(d.date, lang)} · ${optLabel(t, d.option)} → ${((d.to as string[]) ?? []).map((x) => day(x, lang)).join(", ")}`;
     case "menu.photo":
     case "menu.photo_removed":
       return `${day(d.date, lang)} · ${optLabel(t, d.option)}`;

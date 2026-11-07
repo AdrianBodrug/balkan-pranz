@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
 import { setTheme } from "@/app/actions/session";
@@ -9,14 +9,12 @@ export function ThemeSwitch({ current }: { current: "light" | "dark" }) {
   const { t } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [changed, setChanged] = useState(false);
   const opts = [
     { v: "light" as const, label: t("theme.light"), Icon: Sun },
     { v: "dark" as const, label: t("theme.dark"), Icon: Moon },
   ];
   return (
-    <div className="flex flex-col items-end gap-2">
-      <div className={`inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold ${pending ? "opacity-60" : ""}`}>
+    <div className={`inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold ${pending ? "opacity-60" : ""}`}>
         {opts.map(({ v, label, Icon }) => (
           <button
             key={v}
@@ -26,7 +24,6 @@ export function ThemeSwitch({ current }: { current: "light" | "dark" }) {
               current !== v &&
               start(async () => {
                 await setTheme(v);
-                setChanged(true);
                 router.refresh();
               })
             }
@@ -35,8 +32,6 @@ export function ThemeSwitch({ current }: { current: "light" | "dark" }) {
             <Icon className="size-3.5" /> {label}
           </button>
         ))}
-      </div>
-      {changed && <p className="max-w-xs text-right text-xs text-slate-500">{t("theme.iconHint")}</p>}
     </div>
   );
 }

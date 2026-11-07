@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { STAFF_ROLES } from "@/lib/roles";
 import { getT } from "@/lib/i18n/server";
 import { addDays, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
 import { getWeekStatus } from "@/lib/settings";
@@ -12,7 +13,7 @@ import { AdminWeek } from "./admin-week";
 export const metadata = { title: "Prezentare" };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
-  await requireUser(["accounting"]);
+  await requireUser(STAFF_ROLES);
   const { lang, t } = await getT();
   const param = (await searchParams).week;
   const week = param && isMonday(param) ? param : addDays(mondayOf(todayLocal()), 7);
@@ -38,7 +39,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
-      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows}>
+      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options}>
         <section>
           <h2 className="mb-2 font-semibold text-slate-900">{t("admin.perDay")}</h2>
           <DayCounts s={s} lang={lang} t={t} />

@@ -6,12 +6,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { Role } from "./db/schema";
+import { isStaff } from "./roles";
 
 const COOKIE = "bp_session";
 /** Seconds a sign-in lasts: long for employees (home-screen app), one day for accounting. */
 const MAX_AGE_STANDARD = 60 * 60 * 24 * 90;
 const MAX_AGE_ACCOUNTING = 60 * 60 * 24;
-export const sessionMaxAge = (role: Role) => (role === "accounting" ? MAX_AGE_ACCOUNTING : MAX_AGE_STANDARD);
+export const sessionMaxAge = (role: Role) => (isStaff(role) ? MAX_AGE_ACCOUNTING : MAX_AGE_STANDARD);
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -87,5 +88,5 @@ export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
 }
 
 export function homeFor(role: Role) {
-  return role === "caterer" ? "/catering" : role === "accounting" ? "/admin" : "/order";
+  return role === "caterer" ? "/catering" : isStaff(role) ? "/admin" : "/order";
 }

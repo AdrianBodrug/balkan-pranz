@@ -1,29 +1,30 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { STAFF_ROLES } from "@/lib/roles";
 import { getT } from "@/lib/i18n/server";
-import { addMonths, currentMonth, formatMonth } from "@/lib/dates";
+import { addMonths, currentMonth, formatMonth, localeFor } from "@/lib/dates";
 import { getSettings } from "@/lib/settings";
 import { getMonthReport } from "@/lib/reports";
-import { MEAL_OPTIONS } from "@/lib/meals";
-import type { DictKey } from "@/lib/i18n";
+import { optionName } from "@/lib/meals";
 import { OptionDot } from "@/components/meal-visual";
 import { btn, Card, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Rapoarte" };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string }> }) {
-  await requireUser(["accounting"]);
+  await requireUser(STAFF_ROLES);
   const { lang, t } = await getT();
   const sp = await searchParams;
   const month = sp.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month) ? sp.month : currentMonth();
   const settings = await getSettings();
-  const hasPrices = MEAL_OPTIONS.some((o) => settings.prices[o] > 0);
   const r = await getMonthReport(month, settings);
+  const hasPrices = r.hasPrices;
+  const cols = r.columns;
   const rows = r.rows.filter((x) => x.meals > 0 || x.counts.absent > 0);
-  const fmt = new Intl.NumberFormat(lang === "ru" ? "ru-RU" : "ro-MD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmt = new Intl.NumberFormat(localeFor(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const totals = {
-    ...Object.fromEntries(MEAL_OPTIONS.map((o) => [o, r.rows.reduce((a, x) => a + x.counts[o], 0)])),
+    ...Object.fromEntries(cols.map((c) => [c.key, r.rows.reduce((a, x) => a + x.counts[c.key], 0)])),
     meals: r.rows.reduce((a, x) => a + x.meals, 0),
     absent: r.rows.reduce((a, x) => a + x.counts.absent, 0),
     cost: r.rows.reduce((a, x) => a + x.cost, 0),
@@ -74,9 +75,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <thead>
               <tr className="border-b border-slate-200 text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <th className="px-4 py-3 text-left">{t("admin.name")}</th>
-                {MEAL_OPTIONS.map((o) => (
+                {cols.map(({ key: o, option, kind }) => (
                   <th key={o} className="px-3 py-3 text-center">
-                    <span className="inline-flex items-center gap-1.5"><OptionDot option={o} />{t(`opt.${o}` as DictKey)}</span>
+                    <span className="inline-flex items-center gap-1.5"><OptionDot option={o} opt={option} />{optionName(option, o, lang, t)}{kind === "extra" && " +"}</span>
                   </th>
                 ))}
                 <th className="px-3 py-3 text-center">{t("rep.meals")}</th>
@@ -88,7 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {rows.map((x) => (
                 <tr key={x.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 font-medium whitespace-nowrap text-slate-800">{x.name}</td>
-                  {MEAL_OPTIONS.map((o) => (
+                  {cols.map(({ key: o }) => (
                     <td key={o} className="px-3 py-2.5 text-center tabular-nums">{x.counts[o] || <span className="text-slate-300">0</span>}</td>
                   ))}
                   <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{x.meals}</td>
@@ -97,14 +98,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">{t("admin.noResults")}</td></tr>
+                <tr><td colSpan={cols.length + 4} className="px-4 py-10 text-center text-slate-500">{t("admin.noResults")}</td></tr>
               )}
             </tbody>
             {rows.length > 0 && (
               <tfoot>
                 <tr className="bg-brand-50/60 font-bold text-brand-800">
                   <td className="px-4 py-3">{t("admin.total")}</td>
-                  {MEAL_OPTIONS.map((o) => <td key={o} className="px-3 py-3 text-center tabular-nums">{totals[o]}</td>)}
+                  {cols.map(({ key: o }) => <td key={o} className="px-3 py-3 text-center tabular-nums">{totals[o]}</td>)}
                   <td className="px-3 py-3 text-center tabular-nums">{totals.meals}</td>
                   <td className="px-3 py-3 text-center tabular-nums">{totals.absent}</td>
                   {hasPrices && <td className="px-4 py-3 text-right tabular-nums">{fmt.format(totals.cost)}</td>}

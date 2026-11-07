@@ -105,6 +105,42 @@
   --color-green-600: oklch(79.2% 0.209 151.711);
   --color-green-700: oklch(87.1% 0.15 154.449);
   --color-green-800: oklch(92.5% 0.084 155.995);
+  --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 14%, #111a2e);
+  --color-violet-100: color-mix(in oklab, oklch(60.6% 0.25 292.717) 20%, #111a2e);
+  --color-violet-200: color-mix(in oklab, oklch(60.6% 0.25 292.717) 32%, #111a2e);
+  --color-violet-600: oklch(70.2% 0.183 293.541);
+  --color-violet-700: oklch(81.1% 0.111 293.571);
+  --color-violet-800: oklch(89.4% 0.057 293.283);
+  --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 14%, #111a2e);
+  --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 20%, #111a2e);
+  --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 32%, #111a2e);
+  --color-rose-600: oklch(71.2% 0.194 13.428);
+  --color-rose-700: oklch(81% 0.117 11.638);
+  --color-rose-800: oklch(89.2% 0.058 10.001);
+  --color-cyan-50: color-mix(in oklab, oklch(71.5% 0.143 215.221) 14%, #111a2e);
+  --color-cyan-100: color-mix(in oklab, oklch(71.5% 0.143 215.221) 20%, #111a2e);
+  --color-cyan-200: color-mix(in oklab, oklch(71.5% 0.143 215.221) 32%, #111a2e);
+  --color-cyan-600: oklch(78.9% 0.154 211.53);
+  --color-cyan-700: oklch(86.5% 0.127 207.078);
+  --color-cyan-800: oklch(91.7% 0.08 205.041);
+  --color-fuchsia-50: color-mix(in oklab, oklch(66.7% 0.295 322.15) 14%, #111a2e);
+  --color-fuchsia-100: color-mix(in oklab, oklch(66.7% 0.295 322.15) 20%, #111a2e);
+  --color-fuchsia-200: color-mix(in oklab, oklch(66.7% 0.295 322.15) 32%, #111a2e);
+  --color-fuchsia-600: oklch(74% 0.238 322.16);
+  --color-fuchsia-700: oklch(83.3% 0.145 321.434);
+  --color-fuchsia-800: oklch(90.3% 0.076 319.62);
+  --color-purple-50: color-mix(in oklab, oklch(62.7% 0.265 303.9) 14%, #111a2e);
+  --color-purple-100: color-mix(in oklab, oklch(62.7% 0.265 303.9) 20%, #111a2e);
+  --color-purple-200: color-mix(in oklab, oklch(62.7% 0.265 303.9) 32%, #111a2e);
+  --color-purple-600: oklch(71.4% 0.203 305.504);
+  --color-purple-700: oklch(82.7% 0.119 306.383);
+  --color-purple-800: oklch(90.2% 0.063 306.703);
+  --color-pink-50: color-mix(in oklab, oklch(65.6% 0.241 354.308) 14%, #111a2e);
+  --color-pink-100: color-mix(in oklab, oklch(65.6% 0.241 354.308) 20%, #111a2e);
+  --color-pink-200: color-mix(in oklab, oklch(65.6% 0.241 354.308) 32%, #111a2e);
+  --color-pink-600: oklch(71.8% 0.202 349.761);
+  --color-pink-700: oklch(82.3% 0.12 346.018);
+  --color-pink-800: oklch(89.9% 0.061 343.231);
 }
 
 @theme inline {

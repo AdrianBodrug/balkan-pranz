@@ -10,7 +10,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { db, dbKind, schema } from "../src/lib/db";
 import { generatePassword, hashPassword } from "../src/lib/passwords";
 import { addDays, mondayOf, todayLocal, workDays } from "../src/lib/dates";
-import { CHOICES, MEAL_OPTIONS } from "../src/lib/meals";
+import { MEAL_OPTIONS } from "../src/lib/meals";
 import { DEMO_MENU, DEMO_WEEK } from "./data";
 import { initialAccounts } from "./accounts";
 
@@ -85,7 +85,6 @@ async function seedDemo() {
       const usual = weights[Math.floor(rnd() * weights.length)];
       for (const d of wd) {
         const choice = rnd() < 0.7 ? usual : weights[Math.floor(rnd() * weights.length)];
-        if (!CHOICES.includes(choice)) continue;
         await db.insert(schema.orders).values({ userId: p.id, date: d, choice });
       }
     }

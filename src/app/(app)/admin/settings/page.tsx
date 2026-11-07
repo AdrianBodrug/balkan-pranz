@@ -1,5 +1,6 @@
 import { asc, gte } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
+import { STAFF_ROLES } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { addDays, mondayOf, todayLocal } from "@/lib/dates";
@@ -10,7 +11,7 @@ import { SettingsClient } from "./settings-client";
 export const metadata = { title: "Setări" };
 
 export default async function SettingsPage() {
-  await requireUser(["accounting"]);
+  await requireUser(STAFF_ROLES);
   const { t } = await getT();
   const thisWeek = mondayOf(todayLocal());
   const [settings, overrides, closed] = await Promise.all([

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isStaff } from "@/lib/roles";
 import { isMonday, isValidDate } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
 import { saveSetting, setWeekDeadline, type AppSettings } from "@/lib/settings";
@@ -11,7 +12,7 @@ import { clientIp } from "@/lib/request";
 
 async function guard() {
   const me = await getCurrentUser();
-  if (!me || me.role !== "accounting") throw new Error("Forbidden");
+  if (!me || !isStaff(me.role)) throw new Error("Forbidden");
   return me;
 }
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

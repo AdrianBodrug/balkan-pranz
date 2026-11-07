@@ -15,27 +15,30 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
+import { isStaff } from "@/lib/roles";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { logout } from "@/app/actions/session";
 import { Logo } from "./logo";
-import { LangSwitch } from "./lang-switch";
 import { NavLink } from "./ui";
 
 type Item = { href: string; label: DictKey; icon: LucideIcon; exact?: boolean };
+
+const STAFF_NAV: Item[] = [
+  { href: "/admin", label: "nav.overview", icon: LayoutDashboard, exact: true },
+  { href: "/order", label: "nav.order", icon: UtensilsCrossed },
+  { href: "/admin/menu", label: "nav.menu", icon: ChefHat },
+  { href: "/admin/employees", label: "nav.employees", icon: Users },
+  { href: "/admin/reports", label: "nav.reports", icon: BarChart3 },
+];
 
 const NAV: Record<Role, Item[]> = {
   employee: [
     { href: "/order", label: "nav.order", icon: UtensilsCrossed },
     { href: "/account", label: "nav.account", icon: UserRound },
   ],
-  accounting: [
-    { href: "/admin", label: "nav.overview", icon: LayoutDashboard, exact: true },
-    { href: "/order", label: "nav.order", icon: UtensilsCrossed },
-    { href: "/admin/menu", label: "nav.menu", icon: ChefHat },
-    { href: "/admin/employees", label: "nav.employees", icon: Users },
-    { href: "/admin/reports", label: "nav.reports", icon: BarChart3 },
-  ],
+  accounting: STAFF_NAV,
+  admin: STAFF_NAV,
   caterer: [
     { href: "/catering", label: "nav.orders", icon: ClipboardList, exact: true },
     { href: "/catering/menu", label: "nav.menu", icon: ChefHat },
@@ -72,8 +75,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
               ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <LangSwitch />
-            {role === "accounting" && (
+            {isStaff(role) && (
               <Link
                 href="/admin/activity"
                 aria-label={t("nav.activity")}
@@ -83,7 +85,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
                 <History className="size-5" />
               </Link>
             )}
-            {role === "accounting" && (
+            {isStaff(role) && (
               <Link
                 href="/admin/settings"
                 aria-label={t("nav.settings")}

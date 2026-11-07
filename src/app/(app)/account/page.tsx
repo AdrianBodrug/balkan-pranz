@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { History, LogOut, Settings } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { isStaff } from "@/lib/roles";
 import { getT } from "@/lib/i18n/server";
 import { logout } from "@/app/actions/session";
 import { LangSwitch } from "@/components/lang-switch";
@@ -35,16 +36,16 @@ export default async function AccountPage() {
           <span className="text-sm font-medium text-slate-700">{t("account.language")}</span>
           <LangSwitch />
         </div>
-        <div className="flex items-start justify-between gap-4 p-4">
-          <span className="pt-1 text-sm font-medium text-slate-700">{t("account.theme")}</span>
+        <div className="flex items-center justify-between gap-4 p-4">
+          <span className="text-sm font-medium text-slate-700">{t("account.theme")}</span>
           <ThemeSwitch current={theme} />
         </div>
-        {me.role === "accounting" && (
+        {isStaff(me.role) && (
           <Link href="/admin/settings" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
             <Settings className="size-5 text-slate-400" /> {t("nav.settings")}
           </Link>
         )}
-        {me.role === "accounting" && (
+        {isStaff(me.role) && (
           <Link href="/admin/activity" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
             <History className="size-5 text-slate-400" /> {t("nav.activity")}
           </Link>

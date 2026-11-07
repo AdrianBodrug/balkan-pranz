@@ -1,7 +1,9 @@
+import { localeFor } from "@/lib/dates";
 import Link from "next/link";
 import { and, desc, ilike, like, lt, or, type SQL } from "drizzle-orm";
 import { ChevronRight, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { STAFF_ROLES } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { btn, Card, inputCls, PageHeader } from "@/components/ui";
@@ -13,7 +15,7 @@ const CATEGORIES = ["auth", "user", "order", "menu", "settings", "export"] as co
 const PAGE = 100;
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string; before?: string }> }) {
-  await requireUser(["accounting"]);
+  await requireUser(STAFF_ROLES);
   const { lang, t } = await getT();
   const sp = await searchParams;
   const cat = CATEGORIES.find((c) => c === sp.cat);
@@ -34,7 +36,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const more = rows.length > PAGE;
   const list = rows.slice(0, PAGE);
 
-  const fmtDay = new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "ro-MD", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Chisinau" });
+  const fmtDay = new Intl.DateTimeFormat(localeFor(lang), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Chisinau" });
   const fmtTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "Europe/Chisinau" });
   const groups: { day: string; items: typeof list }[] = [];
   for (const r of list) {

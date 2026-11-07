@@ -29,6 +29,20 @@
       "when": 1794068973420,
       "tag": "0003_account_label",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794071481058,
+      "tag": "0004_admin_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794071787316,
+      "tag": "0005_week_options",
+      "breakpoints": true
     }
   ]
 }
