@@ -354,6 +354,18 @@ const ro = {
   "act.a.notify.reminders": "a trimis memento-uri",
   "act.a.notify.orders_email": "a trimis comenzile pe email",
   "act.reminders": "{n} persoane, {m} dispozitive",
+  "pt.title": "Notificări",
+  "pt.hint": "Trimite o notificare de test cuiva care are memento-ul pornit, ca să verifici că ajunge pe telefon.",
+  "pt.notConfigured": "Notificările nu sunt configurate încă (cheile VAPID în Vercel). Vezi README.",
+  "pt.none": "Nimeni nu are încă memento-ul pornit. Pornește-l din Cont pe telefon, apoi reîncarcă pagina.",
+  "pt.person": "Persoana",
+  "pt.devices": "{n} dispozitive",
+  "pt.send": "Trimite test",
+  "pt.sent": "Trimis pe {n} dispozitive",
+  "pt.failed": "Notificarea nu a ajuns pe niciun dispozitiv. Pornește din nou memento-ul pe telefon.",
+  "push.testTitle": "Prânz Balkan — test",
+  "push.testBody": "Notificările funcționează pe acest dispozitiv.",
+  "act.a.notify.test": "a trimis o notificare de test",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -701,6 +713,18 @@ const ru: Record<DictKey, string> = {
   "act.a.notify.reminders": "отправил напоминания",
   "act.a.notify.orders_email": "отправил заказы по email",
   "act.reminders": "{n} чел., {m} устр.",
+  "pt.title": "Уведомления",
+  "pt.hint": "Отправьте тестовое уведомление тому, у кого включено напоминание, чтобы проверить, что оно приходит на телефон.",
+  "pt.notConfigured": "Уведомления ещё не настроены (ключи VAPID в Vercel). См. README.",
+  "pt.none": "Пока ни у кого не включено напоминание. Включите его в разделе «Аккаунт» на телефоне и обновите страницу.",
+  "pt.person": "Сотрудник",
+  "pt.devices": "устройств: {n}",
+  "pt.send": "Отправить тест",
+  "pt.sent": "Отправлено, устройств: {n}",
+  "pt.failed": "Уведомление не дошло ни до одного устройства. Включите напоминание на телефоне ещё раз.",
+  "push.testTitle": "Prânz Balkan — тест",
+  "push.testBody": "Уведомления на этом устройстве работают.",
+  "act.a.notify.test": "отправил тестовое уведомление",
 };
 
 export const DICTS = { ro, ru, en } as const;

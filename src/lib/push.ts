@@ -42,3 +42,18 @@ export async function sendPush(userIds: number[], message: (lang: string, userId
   }
   return sent;
 }
+
+/** People who have reminders on, with how many devices each (for the test button in Settings). */
+export async function pushRecipients() {
+  const rows = await db
+    .select({ userId: schema.pushSubscriptions.userId, firstName: schema.users.firstName, lastName: schema.users.lastName })
+    .from(schema.pushSubscriptions)
+    .innerJoin(schema.users, eq(schema.users.id, schema.pushSubscriptions.userId));
+  const by = new Map<number, { id: number; name: string; devices: number }>();
+  for (const r of rows) {
+    const p = by.get(r.userId) ?? { id: r.userId, name: `${r.lastName} ${r.firstName}`.trim(), devices: 0 };
+    p.devices++;
+    by.set(r.userId, p);
+  }
+  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name, "ro"));
+}

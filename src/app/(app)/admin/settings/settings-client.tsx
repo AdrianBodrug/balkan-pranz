@@ -1,13 +1,13 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CircleAlert, Send, Trash2 } from "lucide-react";
+import { BellRing, Check, CircleAlert, Send, Trash2 } from "lucide-react";
 import type { AppSettings } from "@/lib/settings";
 import { addDays, formatDate, formatDateTime, formatWeekRange } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
-import { addClosedDay, removeClosedDay, saveDeadline, saveOrderEmail, savePrices, saveWeekOverride, sendOrdersNow } from "@/app/actions/settings";
+import { addClosedDay, removeClosedDay, saveDeadline, saveOrderEmail, savePrices, saveWeekOverride, sendOrdersNow, sendTestPush } from "@/app/actions/settings";
 import { LANGS, type Lang } from "@/lib/i18n";
 import { OptionDot } from "@/components/meal-visual";
 import { btn, Card, inputCls, labelCls } from "@/components/ui";
@@ -17,6 +17,7 @@ type Props = {
   overrides: { weekStart: string; deadline: string }[];
   closed: { date: string; label: string }[];
   weeks: string[];
+  push: { configured: boolean; people: { id: number; name: string; devices: number }[] };
   mail: { configured: boolean; weeks: string[]; sent: Record<string, string | null>; defaultWeek: string };
 };
 
@@ -40,7 +41,7 @@ function SaveButton({ onClick, pending, done }: { onClick: () => void; pending: 
   );
 }
 
-export function SettingsClient({ settings, overrides, closed, weeks, mail }: Props) {
+export function SettingsClient({ settings, overrides, closed, weeks, mail, push }: Props) {
   const { t, lang } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -74,6 +75,9 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail }: Pro
   const [sendWeek, setSendWeek] = useState(mail.defaultWeek);
   const [sendMsg, setSendMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const sentAt = mail.sent[sendWeek];
+  // test notification
+  const [pushTo, setPushTo] = useState<number | "">(push.people[0]?.id ?? "");
+  const [pushMsg, setPushMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   return (
     <div className="space-y-4">
@@ -244,6 +248,45 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail }: Pro
           </p>
           {sendMsg && <p className={`mt-2 text-sm ${sendMsg.ok ? "text-emerald-700" : "text-red-600"}`}>{sendMsg.text}</p>}
         </div>
+      </Section>
+
+      <Section title={t("pt.title")} hint={t("pt.hint")}>
+        {!push.configured ? (
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" /> {t("pt.notConfigured")}
+          </p>
+        ) : push.people.length === 0 ? (
+          <p className="text-sm text-slate-500">{t("pt.none")}</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-52 flex-1">
+                <label className={labelCls}>{t("pt.person")}</label>
+                <select className={inputCls} value={pushTo} onChange={(e) => { setPushTo(Number(e.target.value)); setPushMsg(null); }}>
+                  {push.people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {t("pt.devices", { n: p.devices })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                className={btn("secondary", "md")}
+                disabled={pending || pushTo === ""}
+                onClick={() =>
+                  start(async () => {
+                    const r = await sendTestPush(Number(pushTo)).catch(() => ({ ok: false, devices: 0 }));
+                    setPushMsg(r.ok ? { ok: true, text: t("pt.sent", { n: r.devices }) } : { ok: false, text: t("pt.failed") });
+                    router.refresh();
+                  })
+                }
+              >
+                <BellRing className="size-4" /> {t("pt.send")}
+              </button>
+            </div>
+          </>
+        )}
+        {pushMsg && <p className={`mt-2 text-sm ${pushMsg.ok ? "text-emerald-700" : "text-red-600"}`}>{pushMsg.text}</p>}
       </Section>
 
       <Section title={t("set.prices")} hint={t("set.pricesHint")}>

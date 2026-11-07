@@ -31,6 +31,7 @@ export type ActivityAction =
   | "settings.order_email"
   | "notify.reminders"
   | "notify.orders_email"
+  | "notify.test"
   | "export.week"
   | "export.month";
 

@@ -74,6 +74,8 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
       return ((d.to as string[]) ?? []).join(", ") || "—";
     case "notify.reminders":
       return `${formatWeekRange(String(d.week), lang)} · ${t("act.reminders", { n: Number(d.people), m: Number(d.devices) })}`;
+    case "notify.test":
+      return t("act.reminders", { n: 1, m: Number(d.devices) });
     case "notify.orders_email":
       return `${formatWeekRange(String(d.week), lang)} → ${((d.to as string[]) ?? []).join(", ")}`;
     case "export.week":

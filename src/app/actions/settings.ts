@@ -10,8 +10,9 @@ import { saveSetting, setWeekDeadline, type AppSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
 import { isEmail } from "@/lib/mail";
-import { isLang } from "@/lib/i18n";
+import { isLang, makeT } from "@/lib/i18n";
 import { sendOrderEmail } from "@/lib/jobs";
+import { pushConfigured, sendPush } from "@/lib/push";
 
 async function guard() {
   const me = await getCurrentUser();
@@ -96,4 +97,21 @@ export async function sendOrdersNow(weekStart: string) {
     console.error("sendOrdersNow", err);
     return { ok: false as const, error: msg === "no-recipients" || msg === "mail-not-configured" ? msg : "send-failed" };
   }
+}
+
+/** Sends a test notification to every device of one person, to check reminders work. */
+export async function sendTestPush(userId: number) {
+  const me = await guard();
+  if (!pushConfigured()) return { ok: false as const, devices: 0 };
+  const [target] = await db
+    .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName })
+    .from(schema.users)
+    .where(eq(schema.users.id, Number(userId)));
+  if (!target) return { ok: false as const, devices: 0 };
+  const devices = await sendPush([target.id], (lang) => {
+    const t = makeT(isLang(lang) ? lang : "ro");
+    return { title: t("push.testTitle"), body: t("push.testBody"), url: "/order", tag: "test" };
+  });
+  await logActivity({ action: "notify.test", actor: me, target, details: { devices }, ip: await clientIp() });
+  return { ok: devices > 0, devices };
 }
