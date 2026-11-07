@@ -417,4 +417,8 @@ export const en: Record<DictKey, string> = {
   "act.dx.added": "new extra for every week",
   "act.dx.edited": "extra changed",
   "act.dx.removed": "extra removed",
+  "account.groupPrefs": "Preferences",
+  "account.groupKitchen": "Kitchen",
+  "account.groupAdmin": "Administration",
+  "account.groupSecurity": "Security",
 };

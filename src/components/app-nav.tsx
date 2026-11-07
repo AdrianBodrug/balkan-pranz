@@ -60,10 +60,10 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
 
   return (
     <>
-      {/* On phones the order page has its own top bar (week + days), so this header is hidden there. */}
+      {/* On phones, the order page (its own week + day bar) and Cont (its own title) go without this header. */}
       <header
         className={`sticky top-0 z-30 border-b border-slate-200/80 bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75 ${
-          path === "/order" ? "max-lg:hidden" : ""
+          path === "/order" || path === "/account" ? "max-lg:hidden" : ""
         }`}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">

@@ -429,6 +429,10 @@ const ro = {
   "act.dx.added": "extra nou pentru fiecare săptămână",
   "act.dx.edited": "extra modificat",
   "act.dx.removed": "extra eliminat",
+  "account.groupPrefs": "Preferințe",
+  "account.groupKitchen": "Bucătărie",
+  "account.groupAdmin": "Administrare",
+  "account.groupSecurity": "Securitate",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -851,6 +855,10 @@ const ru: Record<DictKey, string> = {
   "act.dx.added": "новое дополнительное блюдо на каждую неделю",
   "act.dx.edited": "изменено дополнительное блюдо",
   "act.dx.removed": "удалено дополнительное блюдо",
+  "account.groupPrefs": "Настройки",
+  "account.groupKitchen": "Кухня",
+  "account.groupAdmin": "Администрирование",
+  "account.groupSecurity": "Безопасность",
 };
 
 export const DICTS = { ro, ru, en } as const;

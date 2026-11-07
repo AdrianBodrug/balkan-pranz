@@ -1,46 +1,65 @@
 import Link from "next/link";
-import { History, LogOut, Settings } from "lucide-react";
+import { ChevronRight, History, LogOut, Settings } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
+import { db, schema } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
+import type { DictKey } from "@/lib/i18n";
 import { logout } from "@/app/actions/session";
 import { LangSwitch } from "@/components/lang-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { getTheme } from "@/lib/theme";
-import { btn, Card, PageHeader } from "@/components/ui";
-import type { DictKey } from "@/lib/i18n";
-import { PasswordForm } from "./password-form";
-import { DietNoteForm } from "./diet-note-form";
-import { eq } from "drizzle-orm";
-import { db, schema } from "@/lib/db";
 import { ReminderRow } from "@/components/reminders";
+import { getTheme } from "@/lib/theme";
 import { vapidPublicKey } from "@/lib/push";
+import { btn, Card } from "@/components/ui";
+import { DietNoteForm } from "./diet-note-form";
+import { PasswordSection } from "./password-section";
 
 export const metadata = { title: "Cont" };
+
+/** A titled group of settings rows. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      <Card className="divide-y divide-slate-100 overflow-hidden">{children}</Card>
+    </section>
+  );
+}
 
 export default async function AccountPage() {
   const me = await requireUser();
   const { t } = await getT();
   const theme = await getTheme();
-  const [{ dietNote } = { dietNote: null }] = me.ordersMeals
-    ? await db.select({ dietNote: schema.users.dietNote }).from(schema.users).where(eq(schema.users.id, me.id))
-    : [];
+  const [info] = await db
+    .select({ dietNote: schema.users.dietNote, label: schema.users.label, department: schema.users.department })
+    .from(schema.users)
+    .where(eq(schema.users.id, me.id));
+  const name = `${me.firstName} ${me.lastName}`.trim();
+  const initials = ((me.firstName[0] ?? "") + (me.lastName[0] ?? "")).toUpperCase();
+  const about = [info?.label, info?.department].filter(Boolean).join(" · ");
+
   return (
-    <div className="mx-auto max-w-xl space-y-4">
-      <PageHeader title={t("account.title")} />
-      <Card className="divide-y divide-slate-100">
-        <div className="flex items-center gap-4 p-4">
-          <div className="flex size-12 items-center justify-center rounded-full bg-brand-50 text-base font-bold text-brand-700">
-            {(me.firstName[0] ?? "") + (me.lastName[0] ?? "")}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-slate-900">{`${me.firstName} ${me.lastName}`.trim()}</p>
-            <p className="text-sm text-slate-500">
-              {t("account.username")}: <span className="font-mono text-slate-700">{me.username}</span> · {t(`role.${me.role}` as DictKey)}
-            </p>
-          </div>
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="sr-only">{t("account.title")}</h1>
+
+      {/* Profile */}
+      <Card className="flex items-center gap-4 p-5">
+        <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-bold text-white shadow-md shadow-brand/20">
+          {initials}
         </div>
-        <div className="flex items-center justify-between p-4">
+        <div className="min-w-0">
+          <p className="truncate text-xl font-bold tracking-tight text-slate-900">{name}</p>
+          {about && <p className="truncate text-sm font-medium text-slate-600">{about}</p>}
+          <p className="mt-0.5 truncate text-sm text-slate-500">
+            <span className="font-mono">{me.username}</span> · {t(`role.${me.role}` as DictKey)}
+          </p>
+        </div>
+      </Card>
+
+      <Group title={t("account.groupPrefs")}>
+        <div className="flex items-center justify-between gap-4 p-4">
           <span className="text-sm font-medium text-slate-700">{t("account.language")}</span>
           <LangSwitch />
         </div>
@@ -49,26 +68,35 @@ export default async function AccountPage() {
           <ThemeSwitch current={theme} />
         </div>
         {me.ordersMeals && <ReminderRow vapidKey={vapidPublicKey()} />}
-        {me.ordersMeals && (
+      </Group>
+
+      {me.ordersMeals && (
+        <Group title={t("account.groupKitchen")}>
           <div className="p-4">
-            <DietNoteForm initial={dietNote ?? ""} />
+            <DietNoteForm initial={info?.dietNote ?? ""} />
           </div>
-        )}
-        {isStaff(me.role) && (
-          <Link href="/admin/settings" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-            <Settings className="size-5 text-slate-400" /> {t("nav.settings")}
-          </Link>
-        )}
-        {isStaff(me.role) && (
-          <Link href="/admin/activity" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-            <History className="size-5 text-slate-400" /> {t("nav.activity")}
-          </Link>
-        )}
-      </Card>
-      <Card className="p-4 sm:p-5" >
-        <h2 id="password" className="mb-4 scroll-mt-24 font-semibold text-slate-900">{t("account.changePassword")}</h2>
-        <PasswordForm />
-      </Card>
+        </Group>
+      )}
+
+      {isStaff(me.role) && (
+        <Group title={t("account.groupAdmin")}>
+          {[
+            { href: "/admin/settings", icon: Settings, label: t("nav.settings") },
+            { href: "/admin/activity", icon: History, label: t("nav.activity") },
+          ].map((l) => (
+            <Link key={l.href} href={l.href} className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <l.icon className="size-5 text-slate-400" />
+              <span className="flex-1">{l.label}</span>
+              <ChevronRight className="size-4 text-slate-400" />
+            </Link>
+          ))}
+        </Group>
+      )}
+
+      <Group title={t("account.groupSecurity")}>
+        <PasswordSection />
+      </Group>
+
       <form action={logout}>
         <button className={btn("secondary", "lg", "w-full")}>
           <LogOut className="size-5" /> {t("logout")}
