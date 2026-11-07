@@ -18,6 +18,7 @@ type U = {
   lastName: string;
   department: string | null;
   label: string | null;
+  dietNote: string | null;
   role: Role;
   active: boolean;
   ordersMeals: boolean;
@@ -29,7 +30,7 @@ const COLS = "grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minm
 const COLS_MD = "md:grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px]";
 const collator = new Intl.Collator("ro", { sensitivity: "base" });
 
-const empty: UserInput = { firstName: "", lastName: "", department: "", label: "", role: "employee", active: true, ordersMeals: true };
+const empty: UserInput = { firstName: "", lastName: "", department: "", label: "", dietNote: "", role: "employee", active: true, ordersMeals: true };
 
 export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: number; meRole: Role }) {
   const { t, lang } = useT();
@@ -116,6 +117,11 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     <span className="font-mono">{u.username}</span>
                     {u.department && <> · {u.department}</>}
                   </p>
+                  {u.dietNote && (
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-amber-700" title={u.dietNote}>
+                      <TriangleAlert className="size-3 shrink-0" /> <span className="truncate">{u.dietNote}</span>
+                    </p>
+                  )}
                 </div>
                 {/* Phones: one wrapped line under the name. Tablet and up: three table cells. */}
                 <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:contents">
@@ -157,6 +163,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                             lastName: u.lastName,
                             department: u.department ?? "",
                             label: u.label ?? "",
+                            dietNote: u.dietNote ?? "",
                             role: u.role,
                             active: u.active,
                             ordersMeals: u.ordersMeals,
@@ -236,6 +243,18 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     onChange={(e) => setForm({ ...form, v: { ...form.v, label: e.target.value } })}
                   />
                 </div>
+              </div>
+              <div>
+                <label htmlFor="f-diet" className={labelCls}>{t("diet.label")}</label>
+                <input
+                  id="f-diet"
+                  className={inputCls}
+                  value={form.v.dietNote}
+                  maxLength={160}
+                  placeholder={t("diet.placeholder")}
+                  onChange={(e) => setForm({ ...form, v: { ...form.v, dietNote: e.target.value } })}
+                />
+                <p className="mt-1 text-xs text-slate-500">{t("diet.visibility")}</p>
               </div>
             </div>
 

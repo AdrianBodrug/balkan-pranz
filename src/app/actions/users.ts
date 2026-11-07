@@ -11,6 +11,7 @@ import { clientIp } from "@/lib/request";
 import { clearAttemptsForUser } from "@/lib/login-limit";
 
 import { canManage, isStaff, ROLES } from "@/lib/roles";
+import { cleanDietNote } from "@/lib/diet";
 
 /** Accounting and admin accounts manage users; what each may touch is decided by canManage(). */
 async function admin() {
@@ -18,13 +19,14 @@ async function admin() {
   return me && isStaff(me.role) ? me : null;
 }
 
-const FIELDS = ["firstName", "lastName", "department", "label", "role", "active", "ordersMeals", "username"] as const;
+const FIELDS = ["firstName", "lastName", "department", "label", "dietNote", "role", "active", "ordersMeals", "username"] as const;
 
 export type UserInput = {
   firstName: string;
   lastName: string;
   department: string;
   label: string;
+  dietNote: string;
   role: Role;
   active: boolean;
   ordersMeals: boolean;
@@ -39,6 +41,7 @@ function clean(i: UserInput) {
     lastName: i.lastName.trim().replace(/\s+/g, " ").slice(0, 60),
     department: i.department.trim().slice(0, 80) || null,
     label: (i.label ?? "").trim().replace(/\s+/g, " ").slice(0, 60) || null,
+    dietNote: cleanDietNote(i.dietNote),
     role: ROLES.includes(i.role) ? i.role : "employee",
     active: !!i.active,
     ordersMeals: !!i.ordersMeals && i.role !== "caterer",

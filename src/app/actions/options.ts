@@ -1,15 +1,16 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { and, eq, gte, inArray, lte, max } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
-import { addDays, isMonday, workDays } from "@/lib/dates";
+import { addDays, isMonday } from "@/lib/dates";
 import { BUILTIN_KEYS, isBuiltin, type OptionKind } from "@/lib/meals";
 import { ensureCustomized, getWeekOptions } from "@/lib/week-options";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
+import { optionUsage as usage, purgeOptions as purge } from "@/lib/option-data";
 
 export type OptionInput = { kind: OptionKind; nameRo: string; nameRu: string; nameEn: string; price: string };
 type Res = { ok: true } | { ok: false; error: "forbidden" | "invalid" | "lastMain" | "nameRequired" } | { ok: false; confirm: number };
@@ -27,33 +28,6 @@ const price = (s: string) => {
 
 function revalidate() {
   for (const p of ["/admin/menu", "/catering/menu", "/order", "/admin", "/catering", "/admin/reports"]) revalidatePath(p);
-}
-
-/** How many choices/extras in that week use an option. */
-async function usage(weekStart: string, key: string) {
-  const days = workDays(weekStart);
-  const inWeek = (col: typeof schema.orders.date | typeof schema.orderExtras.date) => and(gte(col, days[0]), lte(col, days[4]));
-  const a = await db.select({ u: schema.orders.userId }).from(schema.orders).where(and(inWeek(schema.orders.date), eq(schema.orders.choice, key)));
-  const b = await db.select({ u: schema.orderExtras.userId }).from(schema.orderExtras).where(and(inWeek(schema.orderExtras.date), eq(schema.orderExtras.optionKey, key)));
-  return a.length + b.length;
-}
-
-async function purge(weekStart: string, keys: string[]) {
-  if (!keys.length) return;
-  const days = workDays(weekStart);
-  // People whose lunch is removed lose that day's extras too (an extra needs a lunch).
-  const lost = await db
-    .select({ userId: schema.orders.userId, date: schema.orders.date })
-    .from(schema.orders)
-    .where(and(inArray(schema.orders.date, days), inArray(schema.orders.choice, keys)));
-  for (const l of lost)
-    await db.delete(schema.orderExtras).where(and(eq(schema.orderExtras.userId, l.userId), eq(schema.orderExtras.date, l.date)));
-  await db.delete(schema.orders).where(and(inArray(schema.orders.date, days), inArray(schema.orders.choice, keys)));
-  await db.delete(schema.orderExtras).where(and(inArray(schema.orderExtras.date, days), inArray(schema.orderExtras.optionKey, keys)));
-  const meals = await db.select().from(schema.meals).where(and(inArray(schema.meals.date, days), inArray(schema.meals.option, keys)));
-  await db.delete(schema.meals).where(and(inArray(schema.meals.date, days), inArray(schema.meals.option, keys)));
-  const imgs = meals.map((m) => m.imageId).filter((x): x is string => !!x);
-  if (imgs.length) await db.delete(schema.images).where(inArray(schema.images.id, imgs));
 }
 
 export async function addOption(weekStart: string, input: OptionInput): Promise<Res> {

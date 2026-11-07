@@ -9,6 +9,7 @@ import { DayCounts } from "@/components/day-counts";
 import { WeekNav } from "@/components/week-nav";
 import { btn, PageHeader } from "@/components/ui";
 import { AdminWeek } from "./admin-week";
+import { GuestsPanel } from "./guests-panel";
 
 export const metadata = { title: "Prezentare" };
 
@@ -39,11 +40,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
-      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options}>
+      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options} guestMeals={s.guests.reduce((a, g) => a + g.quantity, 0)}>
         <section>
           <h2 className="mb-2 font-semibold text-slate-900">{t("admin.perDay")}</h2>
           <DayCounts s={s} lang={lang} t={t} />
         </section>
+        <GuestsPanel key={`guests-${week}`} days={s.days} closed={s.closed} options={s.options} guests={s.guests} />
       </AdminWeek>
     </div>
   );

@@ -4,6 +4,7 @@ import { formatDate, formatMonth, formatWeekRange, mondayOf, monthDays, weekdayI
 import { fullName, getEaters, getOrders, getWeekMenu, type OrderCell } from "./data";
 import { ABSENT, isBuiltin, optionName, type WeekOption } from "./meals";
 import { getWeekOptions, getWeekOptionsMap } from "./week-options";
+import { getGuestMeals } from "./guests";
 import { makeT, type Lang } from "./i18n";
 import type { AppSettings } from "./settings";
 
@@ -12,11 +13,12 @@ export type WeekSummary = Awaited<ReturnType<typeof getWeekSummary>>;
 /** Everyone's choices for a week, with per-day counts for each of that week's options (mains + extras) and absences. */
 export async function getWeekSummary(week: string) {
   const days = workDays(week);
-  const [people, orders, menu, { options }] = await Promise.all([
+  const [people, orders, menu, { options }, allGuests] = await Promise.all([
     getEaters(),
     getOrders(days[0], days[4]),
     getWeekMenu(week),
     getWeekOptions(week),
+    getGuestMeals(days[0], days[4]),
   ]);
   const closed = Object.fromEntries(menu.map((d) => [d.date, d.closed]));
   const counts: Record<string, Record<string, number>> = {};
@@ -29,9 +31,24 @@ export async function getWeekSummary(week: string) {
       if (c.choice in counts[d]) counts[d][c.choice]++;
       for (const x of c.extras ?? []) if (x in counts[d]) counts[d][x]++;
     }
-    return { id: p.id, name: fullName(p), department: p.department, cells };
+    return { id: p.id, name: fullName(p), department: p.department, dietNote: p.dietNote, cells };
   });
-  return { week, days, closed, rows, counts, options };
+  // Guests count like everyone else, but only on open days and for options the week offers.
+  const guests = allGuests.filter((g) => !closed[g.date] && g.choice in counts[g.date]);
+  for (const g of guests) counts[g.date][g.choice] += g.quantity;
+  return { week, days, closed, rows, counts, options, guests };
+}
+
+/** People with allergies / diet notes who have at least one lunch this week, with those days. */
+export function dietNotesForWeek(s: WeekSummary) {
+  return s.rows
+    .filter((r) => r.dietNote)
+    .map((r) => ({
+      name: r.name,
+      note: r.dietNote!,
+      days: s.days.filter((d) => !s.closed[d] && r.cells[d] && r.cells[d]!.choice !== ABSENT),
+    }))
+    .filter((x) => x.days.length > 0);
 }
 
 const BUILTIN_FILL: Record<string, string> = { standard: "FFDCE8F8", obisnuit: "FFFDECC8", dieta: "FFCCF0E8", post: "FFE4F3CC" };
@@ -83,11 +100,17 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang) {
   // Sheet 2: the grid
   const n = opts.length;
   const g = wb.addWorksheet(({ ro: "Listă", ru: "Список", en: "List" } as const)[lang], { views: [{ state: "frozen", xSplit: 1, ySplit: 2 }] });
-  const r1 = g.addRow([t("admin.name"), ...s.days.flatMap((d) => [formatDate(d, lang, { day: "2-digit", month: "2-digit", weekday: "long" }), ...Array(n - 1).fill("")])]);
-  const r2 = g.addRow(["", ...s.days.flatMap(() => opts.map(label))]);
+  const noteCol = 2 + n * s.days.length;
+  const r1 = g.addRow([
+    t("admin.name"),
+    ...s.days.flatMap((d) => [formatDate(d, lang, { day: "2-digit", month: "2-digit", weekday: "long" }), ...Array(n - 1).fill("")]),
+    t("diet.short"),
+  ]);
+  const r2 = g.addRow(["", ...s.days.flatMap(() => opts.map(label)), ""]);
   styleHeader(r1);
   styleHeader(r2);
   g.mergeCells(1, 1, 2, 1);
+  g.mergeCells(1, noteCol, 2, noteCol);
   if (n > 1) s.days.forEach((_, i) => g.mergeCells(1, 2 + i * n, 1, 1 + (i + 1) * n));
   for (const row of s.rows) {
     const r = g.addRow([
@@ -99,10 +122,13 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang) {
           return c.choice === o.key || (c.extras ?? []).includes(o.key) ? "✓" : "";
         }),
       ),
+      row.dietNote ?? "",
     ]);
     r.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.border = border;
-      if (col > 1) {
+      if (col === noteCol) {
+        if (cell.value) cell.font = { color: { argb: "FFB45309" } };
+      } else if (col > 1) {
         cell.alignment = { horizontal: "center" };
         if (cell.value) {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fillFor(opts[(col - 2) % n]) } };
@@ -111,11 +137,27 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang) {
       }
     });
   }
+  for (const guest of s.guests) {
+    const r = g.addRow([
+      `${t("guest.prefix")}: ${guest.name}`,
+      ...s.days.flatMap((d) => opts.map((o) => (d === guest.date && o.key === guest.choice ? (guest.quantity > 1 ? guest.quantity : "✓") : ""))),
+      guest.note ?? "",
+    ]);
+    r.font = { italic: true };
+    r.eachCell({ includeEmpty: true }, (cell, col) => {
+      cell.border = border;
+      if (col > 1 && col < noteCol) {
+        cell.alignment = { horizontal: "center" };
+        if (cell.value) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fillFor(opts[(col - 2) % n]) } };
+      }
+    });
+  }
   const totalRow = g.addRow([t("admin.total"), ...s.days.flatMap((d) => opts.map((o) => (s.closed[d] ? 0 : s.counts[d][o.key])))]);
   totalRow.font = { bold: true };
   totalRow.eachCell((c, col) => col > 1 && (c.alignment = { horizontal: "center" }));
   g.getColumn(1).width = 28;
   for (let i = 2; i <= 1 + n * 5; i++) g.getColumn(i).width = 10;
+  g.getColumn(noteCol).width = 36;
   g.getRow(2).height = 30;
 
   return wb;
@@ -129,6 +171,8 @@ export type MonthRow = {
   counts: Record<string, number>;
   meals: number;
   cost: number;
+  /** The one row that sums up all guest meals of the month. */
+  guest?: boolean;
 };
 
 /**
@@ -139,11 +183,12 @@ export type MonthRow = {
 export async function getMonthReport(month: string, settings: AppSettings) {
   const days = monthDays(month).filter((d) => weekdayIndex(d) <= 4);
   const weeks = [...new Set(days.map(mondayOf))];
-  const [people, orders, optsByWeek, menus] = await Promise.all([
+  const [people, orders, optsByWeek, menus, guests] = await Promise.all([
     getEaters(),
     getOrders(days[0], days[days.length - 1]),
     getWeekOptionsMap(weeks),
     Promise.all(weeks.map((w) => getWeekMenu(w))),
+    getGuestMeals(days[0], days[days.length - 1]),
   ]);
   const closed = new Set(menus.flat().filter((d) => d.closed).map((d) => d.date));
 
@@ -185,6 +230,19 @@ export async function getMonthReport(month: string, settings: AppSettings) {
     }
     return { id: p.id, name: fullName(p), department: p.department, counts, meals, cost: Math.round(cost * 100) / 100 };
   });
+  // All guest meals of the month as one extra row.
+  const guestCounts: Record<string, number> = Object.fromEntries([...columns.map((c) => [c.key, 0]), [ABSENT, 0]]);
+  let guestMeals = 0;
+  let guestCost = 0;
+  for (const g of guests) {
+    if (closed.has(g.date) || !isMain(g.date, g.choice)) continue;
+    if (g.choice in guestCounts) guestCounts[g.choice] += g.quantity;
+    guestMeals += g.quantity;
+    guestCost += priceOf(g.date, g.choice) * g.quantity;
+  }
+  if (guestMeals > 0)
+    rows.push({ id: -1, name: "", department: null, counts: guestCounts, meals: guestMeals, cost: Math.round(guestCost * 100) / 100, guest: true });
+
   const hasPrices =
     Object.values(settings.prices).some((v) => v > 0) || weeks.some((w) => optsByWeek.get(w)!.some((o) => (o.price ?? 0) > 0));
   return { month, rows, columns, hasPrices, workDays: days.filter((d) => !closed.has(d)).length };
@@ -201,7 +259,7 @@ export async function monthWorkbook(r: Awaited<ReturnType<typeof getMonthReport>
   if (r.hasPrices) header.push(t("rep.cost"));
   styleHeader(ws.addRow(header));
   for (const row of r.rows) {
-    const vals: (string | number)[] = [row.name, row.department ?? "", ...r.columns.map((c) => row.counts[c.key]), row.meals, row.counts[ABSENT]];
+    const vals: (string | number)[] = [row.guest ? t("guest.rowName") : row.name, row.department ?? "", ...r.columns.map((c) => row.counts[c.key]), row.meals, row.counts[ABSENT]];
     if (r.hasPrices) vals.push(row.cost);
     ws.addRow(vals).eachCell({ includeEmpty: true }, (c) => (c.border = border));
   }

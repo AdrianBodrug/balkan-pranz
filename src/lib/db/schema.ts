@@ -47,6 +47,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     mustChangePassword: boolean("must_change_password").notNull().default(true),
     active: boolean("active").notNull().default(true),
+    /** Allergies or diet notes for the kitchen ("fără nuci", "fără lactoză"). Shown to catering and accounting. */
+    dietNote: text("diet_note"),
     /** Whether this account orders lunch (off for shared accounts like "contabilitate"). */
     ordersMeals: boolean("orders_meals").notNull().default(true),
     /** Bumped on password change/reset to invalidate existing sessions. */
@@ -201,3 +203,38 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 );
+
+/** Meals for people without an account (visitors, trainees, a training day). Counted in the totals. */
+export const guestMeals = pgTable(
+  "guest_meals",
+  {
+    id: serial("id").primaryKey(),
+    date: date("date", { mode: "string" }).notNull(),
+    /** Who it is for, e.g. "Vizită Pfizer" or "Ion Popescu (stagiar)". */
+    name: text("name").notNull(),
+    /** A main option key of that week. */
+    choice: text("choice").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    note: text("note"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guest_meals_date_idx").on(t.date)],
+);
+
+export type TemplateOption = { key: string; kind: "main" | "extra"; nameRo: string | null; nameRu: string | null; nameEn: string | null; price: number | null };
+export type TemplateMeal = { weekday: number; option: string; dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null };
+export type TemplateData = {
+  /** The week's options when it had its own; null = the four defaults. */
+  options: TemplateOption[] | null;
+  meals: TemplateMeal[];
+};
+
+/** A saved week menu (dishes, notes, photos, options) that can be applied to another week. */
+export const menuTemplates = pgTable("menu_templates", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  data: jsonb("data").$type<TemplateData>().notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

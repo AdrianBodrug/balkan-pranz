@@ -11,7 +11,7 @@ import { setChoiceForUser, setExtraForUser } from "@/app/actions/orders";
 import { OptionDot } from "@/components/meal-visual";
 import { Card, inputCls } from "@/components/ui";
 
-type Row = { id: number; name: string; department: string | null; cells: Record<string, OrderCell | undefined> };
+type Row = { id: number; name: string; department: string | null; dietNote?: string | null; cells: Record<string, OrderCell | undefined> };
 type Status = "all" | "complete" | "partial" | "none" | "absent";
 
 export function AdminWeek({
@@ -19,8 +19,10 @@ export function AdminWeek({
   closed,
   rows: initialRows,
   options,
+  guestMeals = 0,
   children,
 }: {
+  guestMeals?: number;
   days: string[];
   closed: Record<string, string | null>;
   options: WeekOption[];
@@ -125,7 +127,7 @@ export function AdminWeek({
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {statCard(t("admin.submitted"), stats.submitted, () => setStatus("all"))}
         {statCard(t("admin.notSubmitted"), stats.missing, () => setStatus("none"), stats.missing ? "text-amber-600" : "text-slate-900")}
-        {statCard(t("admin.mealsOrdered"), stats.meals)}
+        {statCard(t("admin.mealsOrdered"), stats.meals + guestMeals)}
         {statCard(t("admin.absences"), stats.absences, () => setStatus("absent"))}
       </div>
 
@@ -195,6 +197,11 @@ export function AdminWeek({
                   <tr key={r.id} className="group">
                     <td className="sticky left-0 z-[1] border-b border-slate-100 bg-card px-4 py-2 font-medium whitespace-nowrap text-slate-800 group-hover:bg-slate-50">
                       {r.name}
+                      {r.dietNote && (
+                        <span className="ml-1.5 cursor-help text-amber-600" title={r.dietNote} aria-label={r.dietNote}>
+                          ⚠
+                        </span>
+                      )}
                     </td>
                     {days.map((d) => {
                       const c = r.cells[d];

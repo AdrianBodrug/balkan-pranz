@@ -40,10 +40,18 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
       return t("act.imported", { week: formatWeekRange(String(d.week), lang), n: Number(d.count) });
     case "order.extra":
       return `${day(d.date, lang)}: ${d.on ? "+" : "−"} ${optLabel(t, d.key, d.labels)}`;
+    case "order.guest_added":
+    case "order.guest_removed":
+      return `${day(d.date, lang)} · ${d.name} · ${Number(d.quantity)} × ${optLabel(t, d.choice, d.labels)}`;
     case "menu.options":
       return `${formatWeekRange(String(d.weekStart), lang)} · ${t(`act.opt.${d.change}` as DictKey)}${
         d.name ? `: ${d.name}` : d.change === "restored" ? `: ${optLabel(t, d.key)}` : ""
       }`;
+    case "menu.template_saved":
+    case "menu.template_applied":
+      return `${d.name} · ${formatWeekRange(String(d.weekStart), lang)} · ${t("tpl.meals", { n: Number(d.meals) })}`;
+    case "menu.template_deleted":
+      return String(d.name ?? "");
     case "user.created":
       return `${d.username} · ${value(t, "role", d.role)}`;
     case "user.updated":

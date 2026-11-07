@@ -10,6 +10,9 @@ import { getTheme } from "@/lib/theme";
 import { btn, Card, PageHeader } from "@/components/ui";
 import type { DictKey } from "@/lib/i18n";
 import { PasswordForm } from "./password-form";
+import { DietNoteForm } from "./diet-note-form";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { ReminderRow } from "@/components/reminders";
 import { vapidPublicKey } from "@/lib/push";
 
@@ -19,6 +22,9 @@ export default async function AccountPage() {
   const me = await requireUser();
   const { t } = await getT();
   const theme = await getTheme();
+  const [{ dietNote } = { dietNote: null }] = me.ordersMeals
+    ? await db.select({ dietNote: schema.users.dietNote }).from(schema.users).where(eq(schema.users.id, me.id))
+    : [];
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <PageHeader title={t("account.title")} />
@@ -43,6 +49,11 @@ export default async function AccountPage() {
           <ThemeSwitch current={theme} />
         </div>
         {me.ordersMeals && <ReminderRow vapidKey={vapidPublicKey()} />}
+        {me.ordersMeals && (
+          <div className="p-4">
+            <DietNoteForm initial={dietNote ?? ""} />
+          </div>
+        )}
         {isStaff(me.role) && (
           <Link href="/admin/settings" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
             <Settings className="size-5 text-slate-400" /> {t("nav.settings")}
