@@ -12,7 +12,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "setup": "npm run db:migrate && npm run db:seed -- --demo",
-    "icons": "tsx scripts/make-icons.ts"
+    "icons": "tsx scripts/make-icons.ts",
+    "user:reset": "tsx scripts/reset-password.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.15",

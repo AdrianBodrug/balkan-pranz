@@ -37,6 +37,13 @@ After the first deploy you can delete `ADMIN_INITIAL_PASSWORD`. Later deploys ne
 
 If `contabilitate` forgets its password, sign in as `administrator` and reset it with the key icon, and the other way round.
 
+**Locked out of both accounting logins?** Reset one from your computer against the live database:
+
+```bash
+read -rs DATABASE_URL && export DATABASE_URL   # paste the value from Vercel → Environment Variables → DATABASE_URL, then Enter
+npm run user:reset -- contabilitate            # prints a new password in your terminal only
+```
+
 Usernames are `firstname.lastname`, lowercase and without diacritics (e.g. `ana.hincu`). The login box also accepts `Ana Hîncu`.
 
 ## Branding
@@ -52,4 +59,5 @@ Usernames are `firstname.lastname`, lowercase and without diacritics (e.g. `ana.
 | `npm run db:generate` | Create a migration after changing `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:seed` | Local only: create missing accounts, passwords to `credentials/*.csv` (add `-- --demo` for the sample menu and choices) |
+| `npm run user:reset -- <username>` | Set a new random password for one account (uses `DATABASE_URL` if set) |
 | `npm run icons` | Regenerate PNG icons from `public/brand/icon.svg` |
