@@ -19,6 +19,14 @@ Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`
 - **Administrator** (`admin` role) can do everything accounting can, and can also create and manage accounting and administrator accounts.
 - **Catering** (`caterer` role) has a limited login: the menu editor (dishes, photos, copying a meal to other days), the week's options, and the order lists. The order lists show daily totals and names per option, with Excel in the paper-form layout.
 
+**Helpers for employees and staff**
+
+- **Same as last week**: one button copies last week's choices and extras onto the coming week. Days whose option is no longer offered are skipped.
+- **Reminder before the deadline**: employees can turn on a notification on their phone or computer, from the order page or **Cont**. On the last day before the deadline, everyone with empty days gets one reminder. On iPhone this works only after the app is added to the home screen.
+- **Automatic order email**: once a week's deadline has passed, the totals and the Excel file are emailed to the addresses set in **Setări → Comenzi pe email**. The same place has **Trimite acum**, for sending a week again after late changes.
+- **Public holidays**: Moldovan public holidays and the Chișinău city day (14 October) are added to the days without lunch automatically, for this year and next. Remove one in **Setări** if the company works that day; it won't be added again.
+- **Offline**: pages you opened before still open without internet. Choices made offline are kept on the device and sent as soon as the connection is back. If the deadline passed in the meantime, the app says so and shows the saved state.
+
 The interface is in Romanian, Russian and English. Language and light/dark theme are chosen under **Cont**. The app works on phones and desktops and can be installed to the home screen on Android and iOS. The home-screen icon follows the chosen theme.
 
 ## Security
@@ -32,7 +40,7 @@ The interface is in Romanian, Russian and English. Language and light/dark theme
 
 ## Tech
 
-Next.js 16 (App Router, server actions) · React 19 · TypeScript · Tailwind CSS 4 · Drizzle ORM · Postgres (Neon on Vercel; embedded PGlite locally) · ExcelJS · sharp.
+Next.js 16 (App Router, server actions) · React 19 · TypeScript · Tailwind CSS 4 · Drizzle ORM · Postgres (Neon on Vercel; embedded PGlite locally) · ExcelJS · sharp · web-push · Nodemailer.
 
 ## Run locally
 
@@ -54,6 +62,23 @@ Generated passwords are written to `credentials/*.csv`. The local database lives
 4. Deploy. The build applies database migrations. On the very first deploy it also creates every account from `scripts/data.ts`. No password is printed in the build logs.
 5. Open the site and sign in as `contabilitate` with `ADMIN_INITIAL_PASSWORD`. Change the password under **Cont**. Then sign in as `administrator` and change that one too, to something different, and keep it somewhere safe as the backup.
 6. **Angajați → Generează și descarcă** gives you an Excel sheet with a username and password for every employee who has never signed in. Print it or hand it out. Accounting, administrator and catering logins are never on this sheet. Use the key icon next to `catering` to give the caterer a password.
+
+### Reminders and the orders email
+
+These need a few more environment variables (all listed in `.env.example`). Without them the app works as before: the reminder switch is hidden and no email is sent.
+
+| Variable | What to put |
+| --- | --- |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | A key pair for notifications. Generate one with `npx web-push generate-vapid-keys`. Changing the pair later means everyone has to turn reminders on again. |
+| `VAPID_SUBJECT` | `mailto:` plus a company address, e.g. `mailto:it@balkan.md` |
+| `CRON_SECRET` | Any long random string (`openssl rand -base64 32`). Vercel sends it with the daily jobs. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | The mailbox that sends the orders. With Gmail: `smtp.gmail.com`, `465`, the address, and an [app password](https://myaccount.google.com/apppasswords) (needs 2-step verification). |
+| `MAIL_FROM` | Optional sender name and address, e.g. `Prânz Balkan <pranz@balkan.md>` |
+
+The daily jobs are set in `vercel.json` and run once a day, within the hour shown (UTC):
+
+- `/api/cron/reminders` at 07:00 UTC (09:00 or 10:00 in Chișinău): reminders for weeks whose deadline is within the next ~26 hours.
+- `/api/cron/orders` at 15:00 UTC (17:00 or 18:00 in Chișinău): emails each week whose deadline passed in the last two days and wasn't sent yet. With a deadline later than about 17:00, the email goes out the next day.
 
 After the first deploy you can delete `ADMIN_INITIAL_PASSWORD`. Later deploys never create, rename or reset accounts. From then on, people are managed only in **Angajați**.
 

@@ -184,3 +184,20 @@ export const orderExtras = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.date, t.optionKey] }), index("order_extras_date_idx").on(t.date)],
 );
+
+/** Browsers/phones that agreed to receive lunch reminders. One row per device. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Language of the reminder text (the device's language at sign-up). */
+    lang: text("lang").notNull().default("ro"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);

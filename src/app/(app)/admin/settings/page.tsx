@@ -5,6 +5,9 @@ import { db, schema } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { addDays, mondayOf, todayLocal } from "@/lib/dates";
 import { getSettings } from "@/lib/settings";
+import { ensureHolidays } from "@/lib/holidays";
+import { mailConfigured } from "@/lib/mail";
+import { lastOrderEmails } from "@/lib/jobs";
 import { PageHeader } from "@/components/ui";
 import { SettingsClient } from "./settings-client";
 
@@ -14,10 +17,13 @@ export default async function SettingsPage() {
   await requireUser(STAFF_ROLES);
   const { t } = await getT();
   const thisWeek = mondayOf(todayLocal());
-  const [settings, overrides, closed] = await Promise.all([
+  await ensureHolidays();
+  const mailWeeks = [-7, 0, 7, 14].map((n) => addDays(thisWeek, n));
+  const [settings, overrides, closed, sent] = await Promise.all([
     getSettings(),
     db.select().from(schema.weeks).where(gte(schema.weeks.weekStart, addDays(thisWeek, -7))).orderBy(asc(schema.weeks.weekStart)),
     db.select().from(schema.closedDays).where(gte(schema.closedDays.date, addDays(todayLocal(), -31))).orderBy(asc(schema.closedDays.date)),
+    lastOrderEmails(mailWeeks),
   ]);
   return (
     <div className="mx-auto max-w-3xl">
@@ -27,6 +33,7 @@ export default async function SettingsPage() {
         overrides={overrides.filter((o) => o.deadline).map((o) => ({ weekStart: o.weekStart, deadline: o.deadline! }))}
         closed={closed}
         weeks={[0, 7, 14, 21, 28].map((n) => addDays(thisWeek, n))}
+        mail={{ configured: mailConfigured(), weeks: mailWeeks, sent, defaultWeek: addDays(thisWeek, 7) }}
       />
     </div>
   );

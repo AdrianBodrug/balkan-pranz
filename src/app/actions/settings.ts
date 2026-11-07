@@ -9,6 +9,9 @@ import { MEAL_OPTIONS } from "@/lib/meals";
 import { saveSetting, setWeekDeadline, type AppSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
+import { isEmail } from "@/lib/mail";
+import { isLang } from "@/lib/i18n";
+import { sendOrderEmail } from "@/lib/jobs";
 
 async function guard() {
   const me = await getCurrentUser();
@@ -66,4 +69,31 @@ export async function removeClosedDay(date: string) {
   await logActivity({ action: "settings.closed_day_removed", actor: me, details: { date }, ip: await clientIp() });
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** Who receives the orders email. `to` is a comma/space/newline separated list. */
+export async function saveOrderEmail(to: string, lang: string) {
+  const me = await guard();
+  const list = [...new Set(String(to).split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  if (list.length > 10 || list.some((x) => !isEmail(x) || x.length > 120) || !isLang(lang)) return { ok: false as const, error: "invalid" as const };
+  await saveSetting("orderEmailTo", list);
+  await saveSetting("orderEmailLang", lang);
+  await logActivity({ action: "settings.order_email", actor: me, details: { to: list, lang }, ip: await clientIp() });
+  revalidatePath("/admin/settings");
+  return { ok: true as const };
+}
+
+/** Sends a week's orders now (e.g. again after late changes). */
+export async function sendOrdersNow(weekStart: string) {
+  const me = await guard();
+  if (!isMonday(weekStart)) return { ok: false as const, error: "invalid" };
+  try {
+    const r = await sendOrderEmail(weekStart, { actor: me });
+    revalidatePath("/admin/settings");
+    return { ok: true as const, to: r.to };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    console.error("sendOrdersNow", err);
+    return { ok: false as const, error: msg === "no-recipients" || msg === "mail-not-configured" ? msg : "send-failed" };
+  }
 }

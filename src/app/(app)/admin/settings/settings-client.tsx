@@ -1,13 +1,14 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Trash2 } from "lucide-react";
+import { Check, CircleAlert, Send, Trash2 } from "lucide-react";
 import type { AppSettings } from "@/lib/settings";
 import { addDays, formatDate, formatDateTime, formatWeekRange } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
-import { addClosedDay, removeClosedDay, saveDeadline, savePrices, saveWeekOverride } from "@/app/actions/settings";
+import { addClosedDay, removeClosedDay, saveDeadline, saveOrderEmail, savePrices, saveWeekOverride, sendOrdersNow } from "@/app/actions/settings";
+import { LANGS, type Lang } from "@/lib/i18n";
 import { OptionDot } from "@/components/meal-visual";
 import { btn, Card, inputCls, labelCls } from "@/components/ui";
 
@@ -16,6 +17,7 @@ type Props = {
   overrides: { weekStart: string; deadline: string }[];
   closed: { date: string; label: string }[];
   weeks: string[];
+  mail: { configured: boolean; weeks: string[]; sent: Record<string, string | null>; defaultWeek: string };
 };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -38,7 +40,7 @@ function SaveButton({ onClick, pending, done }: { onClick: () => void; pending: 
   );
 }
 
-export function SettingsClient({ settings, overrides, closed, weeks }: Props) {
+export function SettingsClient({ settings, overrides, closed, weeks, mail }: Props) {
   const { t, lang } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -65,6 +67,13 @@ export function SettingsClient({ settings, overrides, closed, weeks }: Props) {
   // closed days
   const [cDate, setCDate] = useState("");
   const [cLabel, setCLabel] = useState("");
+  // orders email
+  const [mailTo, setMailTo] = useState(settings.orderEmailTo.join(", "));
+  const [mailLang, setMailLang] = useState<Lang>(settings.orderEmailLang);
+  const [mailErr, setMailErr] = useState(false);
+  const [sendWeek, setSendWeek] = useState(mail.defaultWeek);
+  const [sendMsg, setSendMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const sentAt = mail.sent[sendWeek];
 
   return (
     <div className="space-y-4">
@@ -159,6 +168,81 @@ export function SettingsClient({ settings, overrides, closed, weeks }: Props) {
           >
             {t("set.add")}
           </button>
+        </div>
+      </Section>
+
+      <Section title={t("mail.title")} hint={t("mail.hint")}>
+        {!mail.configured && (
+          <p className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" /> {t("mail.notConfigured")}
+          </p>
+        )}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-60 flex-1">
+            <label className={labelCls}>{t("mail.to")}</label>
+            <input
+              className={inputCls}
+              type="text"
+              inputMode="email"
+              autoComplete="off"
+              placeholder="catering@example.md"
+              value={mailTo}
+              onChange={(e) => { setMailTo(e.target.value); setMailErr(false); }}
+            />
+          </div>
+          <div className="w-32">
+            <label className={labelCls}>{t("mail.lang")}</label>
+            <select className={inputCls} value={mailLang} onChange={(e) => setMailLang(e.target.value as Lang)}>
+              {LANGS.map((l) => (
+                <option key={l} value={l}>{l.toUpperCase()}</option>
+              ))}
+            </select>
+          </div>
+          <SaveButton
+            pending={pending}
+            done={done === "mail"}
+            onClick={() =>
+              start(async () => {
+                const r = await saveOrderEmail(mailTo, mailLang);
+                if (!r.ok) return setMailErr(true);
+                setDone("mail");
+                router.refresh();
+                setTimeout(() => setDone(null), 1800);
+              })
+            }
+          />
+        </div>
+        {mailErr && <p className="mt-2 text-sm text-red-600">{t("mail.invalid")}</p>}
+
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-sm text-slate-600">{t("mail.sendNowHint")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-52 flex-1">
+              <label className={labelCls}>{t("set.week")}</label>
+              <select className={inputCls} value={sendWeek} onChange={(e) => { setSendWeek(e.target.value); setSendMsg(null); }}>
+                {mail.weeks.map((w) => (
+                  <option key={w} value={w}>{formatWeekRange(w, lang)}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              className={btn("secondary", "md")}
+              disabled={pending || !mail.configured || settings.orderEmailTo.length === 0}
+              onClick={() =>
+                start(async () => {
+                  const r = await sendOrdersNow(sendWeek);
+                  setSendMsg(r.ok ? { ok: true, text: t("mail.sent", { to: r.to.join(", ") }) } : { ok: false, text: t("mail.sendFailed") });
+                  router.refresh();
+                })
+              }
+            >
+              <Send className="size-4" /> {t("mail.sendNow")}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            {sentAt ? t("mail.lastSent", { when: new Date(sentAt).toLocaleString(lang === "en" ? "en-GB" : lang === "ru" ? "ru-RU" : "ro-MD", { timeZone: "Europe/Chisinau", dateStyle: "medium", timeStyle: "short" }) }) : t("mail.neverSent")}
+          </p>
+          {sendMsg && <p className={`mt-2 text-sm ${sendMsg.ok ? "text-emerald-700" : "text-red-600"}`}>{sendMsg.text}</p>}
         </div>
       </Section>
 

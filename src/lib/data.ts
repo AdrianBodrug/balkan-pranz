@@ -3,12 +3,14 @@ import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { Choice, Dish, MealOption } from "./db/schema";
 import { workDays } from "./dates";
+import { ensureHolidays } from "./holidays";
 
 export type MealInfo = { dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null; updatedAt: string };
 export type DayMenu = { date: string; closed: string | null; meals: Partial<Record<MealOption, MealInfo>> };
 
 export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
   const days = workDays(weekStart);
+  await ensureHolidays();
   const [meals, closed] = await Promise.all([
     db.select().from(schema.meals).where(and(gte(schema.meals.date, days[0]), lte(schema.meals.date, days[4]))),
     db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, days)),

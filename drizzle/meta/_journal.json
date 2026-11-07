@@ -43,6 +43,13 @@
       "when": 1794071787316,
       "tag": "0005_week_options",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794082628274,
+      "tag": "0006_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

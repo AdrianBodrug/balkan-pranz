@@ -10,6 +10,10 @@ export function LoginForm() {
   const { t } = useT();
   const [state, action, pending] = useActionState(login, undefined);
   const [show, setShow] = useState(false);
+  // Signed out: drop the offline copies of the previous account's pages from this device.
+  useEffect(() => {
+    caches?.delete("pranz-pages").catch(() => {});
+  }, []);
   // Live countdown while this network is locked out. Starts from the server's value so the
   // message is there on the very first render, then ticks down once per second.
   const [tick, setTick] = useState<{ for: typeof state; left: number } | null>(null);

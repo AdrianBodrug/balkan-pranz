@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
-import { isValidDate, mondayOf, weekdayIndex } from "@/lib/dates";
+import { addDays, isMonday, isValidDate, mondayOf, weekdayIndex, workDays } from "@/lib/dates";
+import { getOrders } from "@/lib/data";
 import { ABSENT, isBuiltin, type WeekOption } from "@/lib/meals";
 import { getWeekOptionsMap } from "@/lib/week-options";
 import { getWeekStatuses } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
+import { ensureHolidays } from "@/lib/holidays";
 import type { Choice } from "@/lib/db/schema";
 
 type Entry = { date: string; choice: Choice | null };
@@ -53,6 +55,58 @@ export async function setChoiceForUser(userId: number, entries: Entry[]): Promis
   return res.ok ? { ok: true } : res;
 }
 
+export type RepeatResult =
+  | { ok: true; choices: Record<string, Choice>; extras: Record<string, string[]>; copied: number; skipped: number }
+  | { ok: false; error: "closed" | "invalid" | "auth" | "empty" };
+
+/** Copies the employee's own choices (and extras) from the week before onto `week`, day by day. */
+export async function repeatLastWeek(week: string): Promise<RepeatResult> {
+  const me = await getCurrentUser();
+  if (!me || !me.ordersMeals) return { ok: false, error: "auth" };
+  if (!isMonday(week)) return { ok: false, error: "invalid" };
+  const prev = addDays(week, -7);
+  const last = (await getOrders(prev, addDays(prev, 4), me.id)).get(me.id) ?? {};
+  const days = workDays(week);
+  await ensureHolidays();
+  const closed = new Set((await db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, days))).map((c) => c.date));
+  const opts = (await getWeekOptionsMap([week])).get(week)!;
+  const mains = new Set(opts.filter((o) => o.kind === "main").map((o) => o.key));
+  const extraKeys = new Set(opts.filter((o) => o.kind === "extra").map((o) => o.key));
+
+  const entries: Entry[] = [];
+  const extras: Record<string, string[]> = {};
+  let skipped = 0;
+  days.forEach((date, i) => {
+    const src = last[workDays(prev)[i]];
+    if (!src || closed.has(date)) return;
+    if (src.choice !== ABSENT && !mains.has(src.choice)) {
+      skipped++;
+      return;
+    }
+    entries.push({ date, choice: src.choice });
+    extras[date] = src.choice === ABSENT ? [] : (src.extras ?? []).filter((k) => extraKeys.has(k));
+  });
+  if (!entries.length) return { ok: false, error: "empty" };
+
+  const res = await writeChoices(me.id, me.id, entries, false);
+  if (!res.ok) return res;
+  for (const e of entries) {
+    await db.delete(schema.orderExtras).where(and(eq(schema.orderExtras.userId, me.id), eq(schema.orderExtras.date, e.date)));
+    const keys = extras[e.date];
+    if (keys.length) await db.insert(schema.orderExtras).values(keys.map((optionKey) => ({ userId: me.id, date: e.date, optionKey })));
+  }
+  revalidatePath("/order");
+  if (res.changes.length)
+    await logActivity({ action: "order.changed", actor: me, details: { changes: res.changes, labels: res.labels, repeated: true }, ip: await clientIp() });
+  return {
+    ok: true,
+    choices: Object.fromEntries(entries.map((e) => [e.date, e.choice!])),
+    extras,
+    copied: entries.length,
+    skipped,
+  };
+}
+
 /** Employee ticks/unticks an extra (e.g. dessert) for a day. */
 export async function saveMyExtra(date: string, key: string, on: boolean): Promise<SaveResult> {
   const me = await getCurrentUser();
@@ -78,6 +132,7 @@ export async function setExtraForUser(userId: number, date: string, key: string,
 
 async function checkDates(dates: string[], ignoreDeadline: boolean): Promise<SaveResult> {
   for (const d of dates) if (!isValidDate(d) || weekdayIndex(d) > 4) return { ok: false, error: "invalid" };
+  await ensureHolidays();
   const closed = await db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, dates));
   if (closed.length) return { ok: false, error: "closed" };
   if (!ignoreDeadline) {

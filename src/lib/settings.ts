@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { MealOption } from "./db/schema";
 import { addDays, nowLocal } from "./dates";
+import { isLang, type Lang } from "./i18n";
 
 export type AppSettings = {
   /** Days before Monday when the week closes (4 = Thursday). */
@@ -10,12 +11,18 @@ export type AppSettings = {
   deadlineTime: string;
   /** Price per meal option in MDL, used for accounting reports (0 = not set). */
   prices: Record<MealOption, number>;
+  /** Who gets the week's orders by email when the deadline passes (empty = nobody). */
+  orderEmailTo: string[];
+  /** Language of that email and its Excel file. */
+  orderEmailLang: Lang;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
   deadlineDaysBefore: 4,
   deadlineTime: "16:00",
   prices: { standard: 0, obisnuit: 0, dieta: 0, post: 0 },
+  orderEmailTo: [],
+  orderEmailLang: "ro",
 };
 
 export async function getSettings(): Promise<AppSettings> {
@@ -26,6 +33,8 @@ export async function getSettings(): Promise<AppSettings> {
     ...(map.deadlineDaysBefore !== undefined && { deadlineDaysBefore: Number(map.deadlineDaysBefore) }),
     ...(typeof map.deadlineTime === "string" && { deadlineTime: map.deadlineTime }),
     prices: { ...DEFAULT_SETTINGS.prices, ...((map.prices as object) ?? {}) },
+    ...(Array.isArray(map.orderEmailTo) && { orderEmailTo: map.orderEmailTo as string[] }),
+    ...(isLang(map.orderEmailLang) && { orderEmailLang: map.orderEmailLang }),
   };
 }
 

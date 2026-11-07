@@ -11,7 +11,7 @@ import { describe } from "./describe";
 
 export const metadata = { title: "Jurnal de activitate" };
 
-const CATEGORIES = ["auth", "user", "order", "menu", "settings", "export"] as const;
+const CATEGORIES = ["auth", "user", "order", "menu", "settings", "export", "notify"] as const;
 const PAGE = 100;
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ cat?: string; q?: string; before?: string }> }) {

@@ -10,6 +10,8 @@ import { getTheme } from "@/lib/theme";
 import { btn, Card, PageHeader } from "@/components/ui";
 import type { DictKey } from "@/lib/i18n";
 import { PasswordForm } from "./password-form";
+import { ReminderRow } from "@/components/reminders";
+import { vapidPublicKey } from "@/lib/push";
 
 export const metadata = { title: "Cont" };
 
@@ -40,6 +42,7 @@ export default async function AccountPage() {
           <span className="text-sm font-medium text-slate-700">{t("account.theme")}</span>
           <ThemeSwitch current={theme} />
         </div>
+        {me.ordersMeals && <ReminderRow vapidKey={vapidPublicKey()} />}
         {isStaff(me.role) && (
           <Link href="/admin/settings" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
             <Settings className="size-5 text-slate-400" /> {t("nav.settings")}

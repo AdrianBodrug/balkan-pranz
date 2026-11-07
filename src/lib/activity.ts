@@ -28,6 +28,9 @@ export type ActivityAction =
   | "settings.week_deadline"
   | "settings.closed_day_added"
   | "settings.closed_day_removed"
+  | "settings.order_email"
+  | "notify.reminders"
+  | "notify.orders_email"
   | "export.week"
   | "export.month";
 

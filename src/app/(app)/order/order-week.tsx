@@ -1,20 +1,29 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, CircleAlert, Info, Lock, Repeat, UserX, X } from "lucide-react";
+import { Check, CircleAlert, CloudOff, History, Info, Lock, Repeat, UserX, X } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { DayMenu, OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
 import { ABSENT, indexOptions, isBuiltin, optionName, optionStyle, type WeekOption } from "@/lib/meals";
 import { pick, type DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
-import { saveMyChoices, saveMyExtra } from "@/app/actions/orders";
+import { repeatLastWeek, saveMyChoices, saveMyExtra } from "@/app/actions/orders";
+import { hasPending, isOffline, loadPending, queueChoices, queueExtra, storePending } from "@/lib/offline-queue";
 import { MealVisual, OptionDot } from "@/components/meal-visual";
 import { btn, Card } from "@/components/ui";
 
-type Props = { week: string; menu: DayMenu[]; initial: Record<string, OrderCell>; open: boolean; options: WeekOption[] };
+type Props = {
+  week: string;
+  userId: number;
+  menu: DayMenu[];
+  initial: Record<string, OrderCell>;
+  open: boolean;
+  options: WeekOption[];
+  canRepeat: boolean;
+};
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
-export function OrderWeek({ menu, initial, open, options }: Props) {
+export function OrderWeek({ week, userId, menu, initial, open, options, canRepeat }: Props) {
   const { t, lang } = useT();
   const ox = indexOptions(options);
   const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
@@ -38,11 +47,93 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
     clearTimeout(advanceTimer.current);
   }, []);
 
+
   const flash = (tt: Toast) => {
     setToast(tt);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), tt?.kind === "error" ? 4000 : 1600);
   };
+
+  // Offline: choices are kept on this device and sent when the connection is back.
+  const [offline, setOffline] = useState(false);
+  const [queued, setQueued] = useState(false);
+  const flushing = useRef(false);
+
+  useEffect(() => {
+    // Show what was chosen offline (the page itself may be an older copy from the cache).
+    const restore = () => {
+      const p = loadPending(userId, week);
+      if (hasPending(p)) {
+        setChoices((c) => {
+          const n = { ...c };
+          for (const [d, v] of Object.entries(p.choices)) n[d] = v ?? undefined;
+          return n;
+        });
+        setExtras((x) => {
+          const n = { ...x };
+          for (const [d, v] of Object.entries(p.choices)) if (v === null || v === ABSENT) n[d] = [];
+          for (const [k, on] of Object.entries(p.extras)) {
+            const [d, key] = k.split("|");
+            const list = (n[d] ?? []).filter((y) => y !== key);
+            n[d] = on ? [...list, key] : list;
+          }
+          return n;
+        });
+        setQueued(true);
+      }
+    };
+
+    async function flush() {
+      if (flushing.current || isOffline()) return;
+      const p = loadPending(userId, week);
+      if (!hasPending(p)) return setQueued(false);
+      flushing.current = true;
+      try {
+        const entries = Object.entries(p.choices).map(([date, choice]) => ({ date, choice }));
+        if (entries.length) {
+          const res = await saveMyChoices(entries);
+          if (!res.ok) throw new Error(res.error);
+          p.choices = {};
+          storePending(userId, week, p);
+        }
+        for (const [k, on] of Object.entries(p.extras)) {
+          const [date, key] = k.split("|");
+          const res = await saveMyExtra(date, key, on);
+          // An extra that can't be saved (e.g. no lunch that day) is dropped, not retried forever.
+          if (!res.ok && res.error === "closed") throw new Error("closed");
+          delete p.extras[k];
+          storePending(userId, week, p);
+        }
+        setQueued(false);
+        flash({ kind: "ok", text: t("offline.sent") });
+      } catch (err) {
+        if (isOffline()) return; // still offline — try again later
+        // The server refused (deadline passed or invalid): drop the queue and show the real state.
+        storePending(userId, week, { choices: {}, extras: {} });
+        setQueued(false);
+        flash({ kind: "error", text: err instanceof Error && err.message === "closed" ? t("order.deadlineClosed") : t("offline.notSent") });
+        setTimeout(() => location.reload(), 1500);
+      } finally {
+        flushing.current = false;
+      }
+    }
+
+    const update = () => {
+      setOffline(isOffline());
+      flush();
+    };
+    queueMicrotask(() => {
+      restore();
+      update();
+    });
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, week]);
 
   function save(entries: { date: string; choice: Choice | null }[]) {
     const before = choices;
@@ -52,8 +143,23 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
     const extrasBefore = extras;
     const cleared = entries.filter((e) => e.choice === null || e.choice === ABSENT).map((e) => e.date);
     if (cleared.length) setExtras((x) => ({ ...x, ...Object.fromEntries(cleared.map((d) => [d, []])) }));
+    const keepOffline = () => {
+      queueChoices(userId, week, entries);
+      setQueued(true);
+      flash({ kind: "ok", text: t("offline.savedLocally") });
+    };
+    if (isOffline()) {
+      keepOffline();
+      return next;
+    }
     startSave(async () => {
-      const res = await saveMyChoices(entries).catch(() => ({ ok: false as const, error: "invalid" as const }));
+      let res: Awaited<ReturnType<typeof saveMyChoices>>;
+      try {
+        res = await saveMyChoices(entries);
+      } catch {
+        if (isOffline()) return keepOffline();
+        res = { ok: false, error: "invalid" };
+      }
       if (res.ok) flash({ kind: "ok", text: t("order.saved") });
       else {
         setChoices(before);
@@ -68,8 +174,20 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
     if (!open) return;
     const before = extras;
     setExtras((x) => ({ ...x, [date]: on ? [...(x[date] ?? []), key] : (x[date] ?? []).filter((k) => k !== key) }));
+    const keepOffline = () => {
+      queueExtra(userId, week, date, key, on);
+      setQueued(true);
+      flash({ kind: "ok", text: t("offline.savedLocally") });
+    };
+    if (isOffline()) return keepOffline();
     startSave(async () => {
-      const res = await saveMyExtra(date, key, on).catch(() => ({ ok: false as const, error: "invalid" as const }));
+      let res: Awaited<ReturnType<typeof saveMyExtra>>;
+      try {
+        res = await saveMyExtra(date, key, on);
+      } catch {
+        if (isOffline()) return keepOffline();
+        res = { ok: false, error: "invalid" };
+      }
       if (res.ok) flash({ kind: "ok", text: t("order.saved") });
       else {
         setExtras(before);
@@ -78,6 +196,23 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
           text: res.error === "closed" ? t("order.deadlineClosed") : res.error === "needsLunch" ? t("order.extrasNeedLunch") : t("order.saveError"),
         });
       }
+    });
+  }
+
+  function repeat() {
+    if (!open || isOffline()) return;
+    startSave(async () => {
+      const res = await repeatLastWeek(week).catch(() => ({ ok: false as const, error: "invalid" as const }));
+      if (!res.ok) {
+        flash({ kind: "error", text: res.error === "closed" ? t("order.deadlineClosed") : res.error === "empty" ? t("order.repeatNothing") : t("order.saveError") });
+        return;
+      }
+      setChoices((c) => ({ ...c, ...res.choices }));
+      setExtras((x) => ({ ...x, ...res.extras }));
+      flash({
+        kind: "ok",
+        text: res.skipped ? t("order.repeatedSkipped", { n: res.copied, m: res.skipped }) : t("order.repeated", { n: res.copied }),
+      });
     });
   }
 
@@ -105,6 +240,12 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0">
+        {(offline || queued) && (
+          <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+            <CloudOff className="mt-0.5 size-4 shrink-0" />
+            <span>{offline ? t("offline.banner") : t("offline.sending")}</span>
+          </div>
+        )}
         {/* Day tabs */}
         <div className="sticky top-16 z-20 -mx-4 bg-surface/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
@@ -352,6 +493,11 @@ export function OrderWeek({ menu, initial, open, options }: Props) {
           {open && (
             <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
               <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{t("order.allWeek")}</p>
+              {canRepeat && (
+                <button type="button" className={btn("secondary", "sm", "w-full justify-start")} disabled={offline} onClick={repeat}>
+                  <History className="size-4" /> {t("order.repeatLastWeek")}
+                </button>
+              )}
               <button
                 type="button"
                 className={btn("secondary", "sm", "w-full justify-start")}

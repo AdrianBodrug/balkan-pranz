@@ -7,6 +7,8 @@ import { getOrders, getWeekMenu } from "@/lib/data";
 import { getWeekOptions } from "@/lib/week-options";
 import { WeekNav } from "@/components/week-nav";
 import { OrderWeek } from "./order-week";
+import { ReminderPrompt } from "@/components/reminders";
+import { vapidPublicKey } from "@/lib/push";
 
 export const metadata = { title: "Prânzul meu" };
 
@@ -29,12 +31,14 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
   }
 
   const [status] = [...(await getWeekStatuses([week])).values()];
-  const [menu, orders, { options }] = await Promise.all([
+  const [menu, orders, lastWeek, { options }] = await Promise.all([
     getWeekMenu(week),
     getOrders(week, addDays(week, 4), me.id),
+    getOrders(addDays(week, -7), addDays(week, -3), me.id),
     getWeekOptions(week),
   ]);
   const mine = orders.get(me.id) ?? {};
+  const canRepeat = Object.keys(lastWeek.get(me.id) ?? {}).length > 0;
 
   const badge = status.open ? (
     <span className="font-medium text-emerald-700">{t("order.deadlineOpen", { when: formatDateTime(status.deadline, lang) })}</span>
@@ -53,7 +57,8 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
         </div>
         <WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={badge} />
       </div>
-      <OrderWeek key={week} week={week} menu={menu} initial={mine} open={status.open} options={options} />
+      {status.open && <ReminderPrompt vapidKey={vapidPublicKey()} />}
+      <OrderWeek key={week} week={week} userId={me.id} menu={menu} initial={mine} open={status.open} options={options} canRepeat={canRepeat} />
     </div>
   );
 }

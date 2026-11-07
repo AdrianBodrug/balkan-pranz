@@ -70,6 +70,12 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
     case "settings.closed_day_added":
     case "settings.closed_day_removed":
       return `${formatDate(String(d.date), lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${d.label ? ` · ${d.label}` : ""}`;
+    case "settings.order_email":
+      return ((d.to as string[]) ?? []).join(", ") || "—";
+    case "notify.reminders":
+      return `${formatWeekRange(String(d.week), lang)} · ${t("act.reminders", { n: Number(d.people), m: Number(d.devices) })}`;
+    case "notify.orders_email":
+      return `${formatWeekRange(String(d.week), lang)} → ${((d.to as string[]) ?? []).join(", ")}`;
     case "export.week":
       return formatWeekRange(String(d.week), lang);
     case "export.month":
