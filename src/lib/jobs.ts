@@ -53,14 +53,14 @@ export async function runReminders(now = new Date()) {
       const n = openDays.filter((d) => !mine[d]).length;
       if (n > 0) missing.set(p.id, n);
     }
-    const devices = await sendPush([...missing.keys()], (lang, userId) => {
+    // Only people with at least one empty day get a reminder; everyone else is left alone.
+    const thisMonday = mondayOf(todayLocal());
+    const devices = await sendPush([...missing.keys()], (lang) => {
       const l: Lang = isLang(lang) ? lang : "ro";
       const t = makeT(l);
-      const n = missing.get(userId)!;
       return {
         title: t("push.reminderTitle"),
-        body: t(n === openDays.length ? "push.reminderNone" : "push.reminderSome", {
-          n,
+        body: t(s.weekStart > thisMonday ? "push.reminderNext" : "push.reminderThis", {
           week: formatWeekRange(s.weekStart, l),
           when: formatDateTime(s.deadline, l),
         }),
