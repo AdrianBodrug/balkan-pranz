@@ -4,6 +4,9 @@
  * Client-safe: no database access here.
  */
 import type { Lang, T } from "./i18n";
+import type { OptionVariant } from "./db/schema";
+
+export type { OptionVariant };
 
 export type OptionKind = "main" | "extra";
 export type WeekOption = {
@@ -13,9 +16,19 @@ export type WeekOption = {
   nameRu: string | null;
   nameEn: string | null;
   price: number | null;
+  /** Extras only: types to choose from (bread → white / wholegrain / black). Empty or null = none. */
+  variants?: OptionVariant[] | null;
   /** Colour slot for added options (0, 1, 2 …); built-ins have fixed colours. */
   colorIndex: number;
 };
+
+/** Name of an extra's type in this language, falling back to another language. */
+export function variantName(v: OptionVariant | undefined, lang: Lang): string {
+  if (!v) return "—";
+  return ({ ro: v.nameRo, ru: v.nameRu, en: v.nameEn }[lang] || v.nameRo || v.nameRu || v.nameEn || "—") as string;
+}
+
+export const hasVariants = (o: Pick<WeekOption, "variants"> | undefined) => !!o?.variants?.length;
 
 export const ABSENT = "absent";
 export const BUILTIN_KEYS = ["standard", "obisnuit", "dieta", "post"] as const;

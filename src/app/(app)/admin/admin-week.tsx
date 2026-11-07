@@ -5,7 +5,7 @@ import { Search, X, PencilLine } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { ABSENT, indexOptions, optionCode, optionName, optionStyle, type WeekOption } from "@/lib/meals";
+import { ABSENT, indexOptions, optionCode, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { setChoiceForUser, setExtraForUser } from "@/app/actions/orders";
 import { OptionDot } from "@/components/meal-visual";
@@ -95,14 +95,17 @@ export function AdminWeek({
     });
   }
 
-  function toggleExtra(row: Row, date: string, key: string, on: boolean) {
+  function toggleExtra(row: Row, date: string, key: string, on: boolean, variant?: string) {
     const before = rows;
     const cell = row.cells[date];
     if (!cell) return;
-    const extras = on ? [...(cell.extras ?? []), key] : (cell.extras ?? []).filter((x) => x !== key);
-    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: { ...cell, extras } } } : r)));
+    const types = ox.byKey.get(key)?.variants ?? [];
+    const v = on && types.length ? (variant ?? cell.variants?.[key] ?? types[0].key) : undefined;
+    const extras = on ? [...(cell.extras ?? []).filter((x) => x !== key), key] : (cell.extras ?? []).filter((x) => x !== key);
+    const variants = v ? { ...cell.variants, [key]: v } : cell.variants;
+    setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: { ...cell, extras, variants } } } : r)));
     start(async () => {
-      const res = await setExtraForUser(row.id, date, key, on);
+      const res = await setExtraForUser(row.id, date, key, on, v);
       if (!res.ok) setRows(before);
       else router.refresh();
     });
@@ -277,11 +280,29 @@ export function AdminWeek({
                     const cell = edit.row.cells[edit.date];
                     const can = !!cell && cell.choice !== ABSENT;
                     const on = !!cell?.extras?.includes(o.key);
+                    const picked = cell?.variants?.[o.key] ?? o.variants?.[0]?.key;
                     return (
-                      <label key={o.key} className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${can ? "cursor-pointer hover:bg-slate-50" : "opacity-50"}`}>
-                        <input type="checkbox" className="size-4 accent-brand" checked={on} disabled={!can} onChange={(e) => toggleExtra(edit.row, edit.date, o.key, e.target.checked)} />
-                        <OptionDot option={o.key} opt={o} /> {label(o.key)}
-                      </label>
+                      <div key={o.key}>
+                        <label className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${can ? "cursor-pointer hover:bg-slate-50" : "opacity-50"}`}>
+                          <input type="checkbox" className="size-4 accent-brand" checked={on} disabled={!can} onChange={(e) => toggleExtra(edit.row, edit.date, o.key, e.target.checked)} />
+                          <OptionDot option={o.key} opt={o} /> {label(o.key)}
+                        </label>
+                        {on && (o.variants?.length ?? 0) > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pb-1.5 pl-11">
+                            {o.variants!.map((v) => (
+                              <button
+                                key={v.key}
+                                type="button"
+                                aria-pressed={picked === v.key}
+                                onClick={() => picked !== v.key && toggleExtra(edit.row, edit.date, o.key, true, v.key)}
+                                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${picked === v.key ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                              >
+                                {variantName(v, lang)}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                   {!edit.row.cells[edit.date] || edit.row.cells[edit.date]?.choice === ABSENT ? (

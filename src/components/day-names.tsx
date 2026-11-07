@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Printer, TriangleAlert } from "lucide-react";
 import type { WeekSummary } from "@/lib/reports";
 import { formatDate, todayLocal } from "@/lib/dates";
-import { optionName } from "@/lib/meals";
+import { optionName, variantName } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { OptionDot } from "./meal-visual";
 import { btn, Card } from "./ui";
@@ -22,6 +22,27 @@ export function DayNames({ days, closed, options, counts, guests, rows }: Props)
   const mains = options.filter((o) => o.kind === "main");
   const extras = options.filter((o) => o.kind === "extra");
   const dayTotal = (d: string) => mains.reduce((a, o) => a + counts[d][o.key], 0);
+  const person = (p: Props["rows"][number]) => (
+    <li key={p.id}>
+      {p.dietNote ? (
+        <>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-left font-medium text-amber-700 hover:underline print:no-underline"
+            aria-expanded={noteFor === p.id}
+            onClick={() => setNoteFor(noteFor === p.id ? null : p.id)}
+          >
+            {p.name} <TriangleAlert className="size-3.5 shrink-0" />
+          </button>
+          <span className={`mb-1 block rounded-lg bg-amber-50 px-2 py-0.5 text-xs leading-5 text-amber-800 ${noteFor === p.id ? "" : "hidden print:block"}`}>
+            {p.dietNote}
+          </span>
+        </>
+      ) : (
+        <span className="text-slate-700">{p.name}</span>
+      )}
+    </li>
+  );
   // Main options always get a column; extras only when somebody took one that day.
   const columns = [...mains, ...extras.filter((o) => counts[day]?.[o.key] > 0)];
 
@@ -87,27 +108,21 @@ export function DayNames({ days, closed, options, counts, guests, rows }: Props)
                   <p className="px-4 py-3 text-sm text-slate-400">{t("cat.nobody")}</p>
                 ) : (
                   <ul className="px-4 py-2 text-sm leading-7">
-                    {people.map((p) => (
-                      <li key={p.id}>
-                        {p.dietNote ? (
-                          <>
-                            <button
-                              type="button"
-                              className="inline-flex items-center gap-1 text-left font-medium text-amber-700 hover:underline print:no-underline"
-                              aria-expanded={noteFor === p.id}
-                              onClick={() => setNoteFor(noteFor === p.id ? null : p.id)}
-                            >
-                              {p.name} <TriangleAlert className="size-3.5 shrink-0" />
-                            </button>
-                            <span className={`mb-1 block rounded-lg bg-amber-50 px-2 py-0.5 text-xs leading-5 text-amber-800 ${noteFor === p.id ? "" : "hidden print:block"}`}>
-                              {p.dietNote}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-slate-700">{p.name}</span>
-                        )}
-                      </li>
-                    ))}
+                    {o.variants?.length
+                      ? // Extras with types (bread): the names under each type.
+                        [...o.variants, { key: "", nameRo: "—", nameRu: "—", nameEn: "—" }].map((v) => {
+                          const group = people.filter((p) => (p.cells[day]?.variants?.[o.key] ?? "") === v.key || (v.key === "" && !o.variants!.some((x) => x.key === p.cells[day]?.variants?.[o.key])));
+                          if (!group.length) return null;
+                          return (
+                            <li key={v.key || "none"} className="mt-1 first:mt-0">
+                              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                {variantName(v, lang)} <span className="text-slate-400">· {group.length}</span>
+                              </p>
+                              <ul>{group.map(person)}</ul>
+                            </li>
+                          );
+                        })
+                      : people.map(person)}
                     {dayGuests.map((g) => (
                       <li key={`g${g.id}`} className="text-slate-600 italic">
                         {t("guest.prefix")}: {g.name}

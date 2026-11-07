@@ -1,3 +1,4 @@
+import { ICON_VERSION } from "@/lib/icon-version";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -18,10 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: "Prânz Balkan", template: "%s · Prânz Balkan" },
     description: "Alegerea prânzului pentru angajații Balkan Pharmaceuticals",
     applicationName: "Prânz Balkan",
-    manifest: `/manifest-${theme}.webmanifest`,
+    manifest: `/manifest-${theme}.webmanifest?v=${ICON_VERSION}`,
     icons: {
-      icon: [{ url: `/icons/${theme}-favicon.png`, sizes: "64x64", type: "image/png" }],
-      apple: [{ url: `/icons/${theme}-apple-touch.png`, sizes: "180x180", type: "image/png" }],
+      icon: [{ url: `/icons/${theme}-favicon.png?v=${ICON_VERSION}`, sizes: "64x64", type: "image/png" }],
+      apple: [{ url: `/icons/${theme}-apple-touch.png?v=${ICON_VERSION}`, sizes: "180x180", type: "image/png" }],
     },
     appleWebApp: { capable: true, title: "Prânz Balkan", statusBarStyle: theme === "dark" ? "black" : "default" },
     formatDetection: { telephone: false },

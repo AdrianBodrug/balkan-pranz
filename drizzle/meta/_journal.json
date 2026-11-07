@@ -57,6 +57,13 @@
       "when": 1794087418524,
       "tag": "0007_guests_templates_diet",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794091020156,
+      "tag": "0008_extra_variants",
+      "breakpoints": true
     }
   ]
 }

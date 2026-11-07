@@ -94,13 +94,15 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
                 <Settings className="size-5" />
               </Link>
             )}
-            <Link
-              href="/account"
-              aria-label={t("nav.account")}
-              title={name}
-              className={`flex size-9 items-center justify-center rounded-full text-xs font-bold ring-1 ${path === "/account" ? "bg-brand text-white ring-brand" : "bg-brand-50 text-brand-700 ring-brand-100 hover:bg-brand-100"}`}
-            >
-              {initials || <UserRound className="size-4" />}
+            <Link href="/account" aria-label={t("nav.account")} title={name} className="group flex min-w-0 items-center gap-2.5 rounded-full">
+              {name && (
+                <span className="max-w-[45vw] truncate text-sm font-medium text-slate-700 group-hover:text-slate-900 sm:max-w-56">{name}</span>
+              )}
+              <span
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-1 ${path === "/account" ? "bg-brand text-white ring-brand" : "bg-brand-50 text-brand-700 ring-brand-100 group-hover:bg-brand-100"}`}
+              >
+                {initials || <UserRound className="size-4" />}
+              </span>
             </Link>
             <form action={logout} className="hidden lg:block">
               <button className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label={t("logout")} title={t("logout")}>

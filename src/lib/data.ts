@@ -26,7 +26,7 @@ export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
 }
 
 /** A day's main choice plus any opted-in extras. */
-export type OrderCell = { choice: Choice; byOther: boolean; extras?: string[] };
+export type OrderCell = { choice: Choice; byOther: boolean; extras?: string[]; /** extra key → chosen type */ variants?: Record<string, string> };
 
 /** Orders for a date range keyed by userId → date. */
 export async function getOrders(from: string, to: string, userId?: number) {
@@ -58,7 +58,10 @@ export async function getOrders(from: string, to: string, userId?: number) {
   }
   for (const x of extras) {
     const cell = map.get(x.userId)?.[x.date];
-    if (cell) cell.extras!.push(x.optionKey);
+    if (cell) {
+      cell.extras!.push(x.optionKey);
+      if (x.variant) (cell.variants ??= {})[x.optionKey] = x.variant;
+    }
   }
   return map;
 }

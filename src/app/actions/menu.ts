@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { isValidDate, mondayOf, weekdayIndex } from "@/lib/dates";
-import { getWeekOptionsMap } from "@/lib/week-options";
+import { ensureCustomized, getWeekOptionsMap } from "@/lib/week-options";
 import type { Dish } from "@/lib/db/schema";
 import { sanitizeImage } from "@/lib/images";
 import { logActivity } from "@/lib/activity";
@@ -17,11 +17,16 @@ async function menuEditor() {
   return me && (isStaff(me.role) || me.role === "caterer") ? me : null;
 }
 
-/** A weekday whose week offers this option. */
+/**
+ * A weekday whose week offers this option. Only used right before writing the menu, so a week still
+ * on the default options is saved as it is now (its default extras then never change later).
+ */
 async function valid(date: string, option: string): Promise<boolean> {
   if (!isValidDate(date) || weekdayIndex(date) > 4 || typeof option !== "string") return false;
   const opts = (await getWeekOptionsMap([mondayOf(date)])).get(mondayOf(date))!;
-  return opts.some((o) => o.key === option);
+  const o = opts.find((x) => x.key === option);
+  if (o?.kind === "extra") await ensureCustomized(mondayOf(date));
+  return !!o;
 }
 
 function revalidate() {

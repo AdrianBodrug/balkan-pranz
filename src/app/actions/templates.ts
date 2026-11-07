@@ -50,7 +50,7 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
   const kept = meals.filter((m) => offered.has(m.option) && (m.dishes.length > 0 || m.noteRo || m.noteRu || m.imageId));
   if (!kept.length) return { ok: false, error: "empty" };
   const data: TemplateData = {
-    options: customized ? options.map(({ key, kind, nameRo, nameRu, nameEn, price }) => ({ key, kind, nameRo, nameRu, nameEn, price })) : null,
+    options: customized ? options.map(({ key, kind, nameRo, nameRu, nameEn, price, variants }) => ({ key, kind, nameRo, nameRu, nameEn, price, variants: variants ?? null })) : null,
     meals: [],
   };
   for (const m of kept)
@@ -66,13 +66,21 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
  * standard option the template doesn't have is removed only if nobody chose it yet. Menu entries
  * for the template's days are replaced; other days are left alone. Closed days are skipped.
  */
-export async function applyTemplate(id: number, weekStart: string): Promise<Res> {
+export async function applyTemplate(id: number, weekStarts: string[]): Promise<Res & { weeks?: number }> {
   const me = await editor();
   if (!me) return { ok: false, error: "forbidden" };
-  if (!isMonday(weekStart)) return { ok: false, error: "invalid" };
+  const weeks = [...new Set(Array.isArray(weekStarts) ? weekStarts : [])].filter((w) => typeof w === "string" && isMonday(w)).slice(0, 12);
+  if (!weeks.length) return { ok: false, error: "invalid" };
   const [tpl] = await db.select().from(schema.menuTemplates).where(eq(schema.menuTemplates.id, Number(id)));
   if (!tpl) return { ok: false, error: "invalid" };
-  const data = tpl.data;
+  let total = 0;
+  for (const w of weeks) total += await applyToWeek(tpl.data, w);
+  await logActivity({ action: "menu.template_applied", actor: me, details: { name: tpl.name, weekStart: weeks[0], weeks, meals: total }, ip: await clientIp() });
+  revalidate();
+  return { ok: true, meals: total, weeks: weeks.length };
+}
+
+async function applyToWeek(data: TemplateData, weekStart: string): Promise<number> {
 
   if (data.options) {
     await ensureCustomized(weekStart);
@@ -80,7 +88,7 @@ export async function applyTemplate(id: number, weekStart: string): Promise<Res>
     const [{ pos }] = await db.select({ pos: max(schema.weekOptions.position) }).from(schema.weekOptions).where(eq(schema.weekOptions.weekStart, weekStart));
     let next = (pos ?? 0) + 1;
     for (const o of data.options) {
-      const names = { nameRo: o.nameRo, nameRu: o.nameRu, nameEn: o.nameEn, price: o.price };
+      const names = { nameRo: o.nameRo, nameRu: o.nameRu, nameEn: o.nameEn, price: o.price, variants: o.kind === "extra" ? (o.variants ?? null) : null };
       if (cur.some((c) => c.key === o.key))
         await db.update(schema.weekOptions).set(names).where(and(eq(schema.weekOptions.weekStart, weekStart), eq(schema.weekOptions.key, o.key)));
       else await db.insert(schema.weekOptions).values({ weekStart, key: o.key, kind: o.kind, ...names, position: next++ });
@@ -113,9 +121,7 @@ export async function applyTemplate(id: number, weekStart: string): Promise<Res>
     if (old?.imageId) await db.delete(schema.images).where(eq(schema.images.id, old.imageId));
     written++;
   }
-  await logActivity({ action: "menu.template_applied", actor: me, details: { name: tpl.name, weekStart, meals: written }, ip: await clientIp() });
-  revalidate();
-  return { ok: true, meals: written };
+  return written;
 }
 
 export async function deleteTemplate(id: number): Promise<Res> {

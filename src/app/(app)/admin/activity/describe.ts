@@ -39,7 +39,7 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
     case "order.imported":
       return t("act.imported", { week: formatWeekRange(String(d.week), lang), n: Number(d.count) });
     case "order.extra":
-      return `${day(d.date, lang)}: ${d.on ? "+" : "−"} ${optLabel(t, d.key, d.labels)}`;
+      return `${day(d.date, lang)}: ${d.on ? "+" : "−"} ${optLabel(t, d.key, d.labels)}${d.on && d.variantName ? ` (${d.variantName})` : ""}`;
     case "order.guest_added":
     case "order.guest_removed":
       return `${day(d.date, lang)} · ${d.name} · ${Number(d.quantity)} × ${optLabel(t, d.choice, d.labels)}`;
@@ -48,8 +48,12 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
         d.name ? `: ${d.name}` : d.change === "restored" ? `: ${optLabel(t, d.key)}` : ""
       }`;
     case "menu.template_saved":
-    case "menu.template_applied":
-      return `${d.name} · ${formatWeekRange(String(d.weekStart), lang)} · ${t("tpl.meals", { n: Number(d.meals) })}`;
+    case "menu.template_applied": {
+      const weeks = Array.isArray(d.weeks) ? (d.weeks as string[]) : [String(d.weekStart)];
+      return `${d.name} · ${weeks.map((w) => formatWeekRange(w, lang)).join(", ")} · ${t("tpl.meals", { n: Number(d.meals) })}`;
+    }
+    case "menu.default_extras":
+      return `${t(`act.dx.${d.change}` as DictKey)}: ${d.name ?? ""}`;
     case "menu.template_deleted":
       return String(d.name ?? "");
     case "user.created":

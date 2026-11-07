@@ -70,6 +70,9 @@ export const images = pgTable("images", {
 
 export type Dish = { ro: string; ru: string };
 
+/** One choosable type of an extra, e.g. "Albă" for bread. */
+export type OptionVariant = { key: string; nameRo: string | null; nameRu: string | null; nameEn: string | null };
+
 /** One row per day × meal option: the dishes it contains, an optional note and photo. */
 export const meals = pgTable(
   "meals",
@@ -168,6 +171,8 @@ export const weekOptions = pgTable(
     position: integer("position").notNull().default(0),
     /** MDL, for reports. Built-in options without a price use the prices from Settings. */
     price: doublePrecision("price"),
+    /** Extras only: types to choose from, e.g. bread → white / wholegrain / black. */
+    variants: jsonb("variants").$type<OptionVariant[]>(),
   },
   (t) => [primaryKey({ columns: [t.weekStart, t.key] })],
 );
@@ -181,6 +186,8 @@ export const orderExtras = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
     optionKey: text("option_key").notNull(),
+    /** The chosen type when the extra has types (a key from week_options.variants). */
+    variant: text("variant"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
   },
@@ -222,7 +229,15 @@ export const guestMeals = pgTable(
   (t) => [index("guest_meals_date_idx").on(t.date)],
 );
 
-export type TemplateOption = { key: string; kind: "main" | "extra"; nameRo: string | null; nameRu: string | null; nameEn: string | null; price: number | null };
+export type TemplateOption = {
+  key: string;
+  kind: "main" | "extra";
+  nameRo: string | null;
+  nameRu: string | null;
+  nameEn: string | null;
+  price: number | null;
+  variants?: OptionVariant[] | null;
+};
 export type TemplateMeal = { weekday: number; option: string; dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null };
 export type TemplateData = {
   /** The week's options when it had its own; null = the four defaults. */

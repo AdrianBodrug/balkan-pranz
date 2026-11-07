@@ -1,6 +1,7 @@
+import { Fragment } from "react";
 import type { WeekSummary } from "@/lib/reports";
 import { formatDate } from "@/lib/dates";
-import { optionName } from "@/lib/meals";
+import { optionName, variantName } from "@/lib/meals";
 import type { Lang, T } from "@/lib/i18n";
 import { OptionDot } from "./meal-visual";
 import { Card } from "./ui";
@@ -54,7 +55,28 @@ export function DayCounts({ s, lang, t }: { s: WeekSummary; lang: Lang; t: T }) 
               ))}
               <td className="px-4 py-3 text-center text-base font-bold tabular-nums text-brand-800">{grand}</td>
             </tr>
-            {extras.map(row)}
+            {extras.map((o) => (
+              <Fragment key={o.key}>
+                {row(o)}
+                {/* Extras with types (bread): one indented row per type. */}
+                {(o.variants ?? []).map((v) => (
+                  <tr key={`${o.key}-${v.key}`} className="text-slate-600">
+                    <td className="py-1.5 pr-4 pl-10 text-sm">{variantName(v, lang)}</td>
+                    {s.days.map((d) => {
+                      const n = s.variantCounts[d]?.[o.key]?.[v.key] ?? 0;
+                      return (
+                        <td key={d} className="px-3 py-1.5 text-center tabular-nums">
+                          {s.closed[d] ? <span className="text-slate-300">—</span> : n || <span className="text-slate-300">0</span>}
+                        </td>
+                      );
+                    })}
+                    <td className="px-4 py-1.5 text-center tabular-nums">
+                      {s.days.reduce((a, d) => a + (s.closed[d] ? 0 : (s.variantCounts[d]?.[o.key]?.[v.key] ?? 0)), 0)}
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>

@@ -4,7 +4,7 @@ import { Check, CircleAlert, CloudOff, History, Info, Lock, Repeat, UserX, X } f
 import type { Choice } from "@/lib/db/schema";
 import type { DayMenu, OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { ABSENT, indexOptions, isBuiltin, optionName, optionStyle, type WeekOption } from "@/lib/meals";
+import { ABSENT, indexOptions, isBuiltin, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
 import { pick, type DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { repeatLastWeek, saveMyChoices, saveMyExtra } from "@/app/actions/orders";
@@ -27,6 +27,9 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
   const { t, lang } = useT();
   const ox = indexOptions(options);
   const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
+  const [variants, setVariants] = useState<Record<string, Record<string, string>>>(() =>
+    Object.fromEntries(Object.entries(initial).map(([d, c]) => [d, c.variants ?? {}])),
+  );
   const [extras, setExtras] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(Object.entries(initial).map(([d, c]) => [d, c.extras ?? []])),
   );
@@ -79,6 +82,14 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
           }
           return n;
         });
+        setVariants((vs) => {
+          const n = { ...vs };
+          for (const [k, on] of Object.entries(p.extras)) {
+            const [d, key] = k.split("|");
+            if (typeof on === "string") n[d] = { ...n[d], [key]: on };
+          }
+          return n;
+        });
         setQueued(true);
       }
     };
@@ -98,7 +109,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
         }
         for (const [k, on] of Object.entries(p.extras)) {
           const [date, key] = k.split("|");
-          const res = await saveMyExtra(date, key, on);
+          const res = await saveMyExtra(date, key, on !== false, typeof on === "string" ? on : null);
           // An extra that can't be saved (e.g. no lunch that day) is dropped, not retried forever.
           if (!res.ok && res.error === "closed") throw new Error("closed");
           delete p.extras[k];
@@ -170,12 +181,17 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
     return next;
   }
 
-  function toggleExtra(date: string, key: string, on: boolean) {
+  /** Ticks/unticks an extra, or (with `variant`) picks its type, e.g. bread → "white". */
+  function toggleExtra(date: string, key: string, on: boolean, variant?: string) {
     if (!open) return;
     const before = extras;
-    setExtras((x) => ({ ...x, [date]: on ? [...(x[date] ?? []), key] : (x[date] ?? []).filter((k) => k !== key) }));
+    const variantsBefore = variants;
+    const types = ox.byKey.get(key)?.variants ?? [];
+    const v = on && types.length ? (variant ?? variants[date]?.[key] ?? types[0].key) : undefined;
+    setExtras((x) => ({ ...x, [date]: on ? [...(x[date] ?? []).filter((k) => k !== key), key] : (x[date] ?? []).filter((k) => k !== key) }));
+    if (v) setVariants((vs) => ({ ...vs, [date]: { ...vs[date], [key]: v } }));
     const keepOffline = () => {
-      queueExtra(userId, week, date, key, on);
+      queueExtra(userId, week, date, key, on, v);
       setQueued(true);
       flash({ kind: "ok", text: t("offline.savedLocally") });
     };
@@ -183,7 +199,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
     startSave(async () => {
       let res: Awaited<ReturnType<typeof saveMyExtra>>;
       try {
-        res = await saveMyExtra(date, key, on);
+        res = await saveMyExtra(date, key, on, v);
       } catch {
         if (isOffline()) return keepOffline();
         res = { ok: false, error: "invalid" };
@@ -191,6 +207,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
       if (res.ok) flash({ kind: "ok", text: t("order.saved") });
       else {
         setExtras(before);
+        setVariants(variantsBefore);
         flash({
           kind: "error",
           text: res.error === "closed" ? t("order.deadlineClosed") : res.error === "needsLunch" ? t("order.extrasNeedLunch") : t("order.saveError"),
@@ -209,6 +226,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
       }
       setChoices((c) => ({ ...c, ...res.choices }));
       setExtras((x) => ({ ...x, ...res.extras }));
+      setVariants((vs) => ({ ...vs, ...res.variants }));
       flash({
         kind: "ok",
         text: res.skipped ? t("order.repeatedSkipped", { n: res.copied, m: res.skipped }) : t("order.repeated", { n: res.copied }),
@@ -247,7 +265,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
           </div>
         )}
         {/* Day tabs */}
-        <div className="sticky top-16 z-20 -mx-4 bg-surface/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
+        {/* Day tabs on phones and tablets; on wide screens the summary on the right is the day picker. */}
+        <div className="sticky top-16 z-20 -mx-4 bg-surface/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0 lg:hidden">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {menu.map((d, i) => {
               const c = choices[d.date];
@@ -417,30 +436,60 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                       const meal = day.meals[o.key];
                       const on = (extras[day.date] ?? []).includes(o.key);
                       const can = open && !!current && current !== ABSENT;
+                      const types = o.variants ?? [];
+                      const picked = variants[day.date]?.[o.key] ?? types[0]?.key;
                       return (
-                        <label
+                        <div
                           key={o.key}
-                          className={`relative flex overflow-hidden rounded-2xl bg-card transition-all ${
-                            on ? "ring-2 ring-brand" : `ring-1 ring-slate-200 ${can ? "cursor-pointer hover:ring-brand-300" : "opacity-60"}`
+                          className={`overflow-hidden rounded-2xl bg-card transition-all ${
+                            on ? "ring-2 ring-brand" : `ring-1 ring-slate-200 ${can ? "hover:ring-brand-300" : "opacity-60"}`
                           }`}
                         >
-                          <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="h-auto min-h-20 w-24 shrink-0" />
-                          <span className="min-w-0 flex-1 p-3.5">
-                            <span className="flex items-center gap-2 pr-7 font-semibold text-slate-900">
-                              <OptionDot option={o.key} opt={o} /> {label(o.key)}
+                          <label className={`relative flex ${can ? "cursor-pointer" : ""}`}>
+                            <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="h-auto min-h-20 w-24 shrink-0" />
+                            <span className="min-w-0 flex-1 p-3.5">
+                              <span className="flex items-center gap-2 pr-7 font-semibold text-slate-900">
+                                <OptionDot option={o.key} opt={o} /> {label(o.key)}
+                              </span>
+                              {meal && meal.dishes.length > 0 && (
+                                <span className="mt-1 block text-sm text-slate-600">{meal.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ")}</span>
+                              )}
+                              {!on && types.length > 0 && (
+                                <span className="mt-1 block text-xs text-slate-500">{types.map((v) => variantName(v, lang)).join(" · ")}</span>
+                              )}
                             </span>
-                            {meal && meal.dishes.length > 0 && (
-                              <span className="mt-1 block text-sm text-slate-600">{meal.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ")}</span>
-                            )}
-                          </span>
-                          <input
-                            type="checkbox"
-                            className="absolute top-3 right-3 size-5 accent-brand"
-                            checked={on}
-                            disabled={!can}
-                            onChange={(e) => toggleExtra(day.date, o.key, e.target.checked)}
-                          />
-                        </label>
+                            <input
+                              type="checkbox"
+                              className="absolute top-3 right-3 size-5 accent-brand"
+                              checked={on}
+                              disabled={!can}
+                              onChange={(e) => toggleExtra(day.date, o.key, e.target.checked)}
+                            />
+                          </label>
+                          {/* Extras with types (bread): pick one once ticked. */}
+                          {on && types.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-3.5 py-2.5" role="radiogroup" aria-label={label(o.key)}>
+                              {types.map((v) => {
+                                const sel = picked === v.key;
+                                return (
+                                  <button
+                                    key={v.key}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={sel}
+                                    disabled={!open}
+                                    onClick={() => !sel && toggleExtra(day.date, o.key, true, v.key)}
+                                    className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                                      sel ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                    }`}
+                                  >
+                                    {variantName(v, lang)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -465,13 +514,22 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${openDays.length ? (filled / openDays.length) * 100 : 0}%` }} />
           </div>
-          <ul className="mt-3 divide-y divide-slate-100">
+          {/* Wide screens only: the days, also used to switch day (phones use the tabs at the top instead). */}
+          <ul className="-mx-1.5 mt-3 hidden space-y-1 lg:block">
             {menu.map((d, i) => {
               const c = choices[d.date];
+              const isActive = i === active;
               return (
                 <li key={d.date}>
-                  <button type="button" onClick={() => setActive(i)} className="flex w-full items-center gap-3 py-2 text-left text-sm">
-                    <span className="w-24 shrink-0 text-slate-500 first-letter:uppercase">{formatDate(d.date, lang, { weekday: "short", day: "numeric" })}</span>
+                  <button
+                    type="button"
+                    onClick={() => setActive(i)}
+                    aria-current={isActive ? "date" : undefined}
+                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition-colors ${
+                      isActive ? "bg-brand-50 ring-1 ring-brand ring-inset" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className={`w-20 shrink-0 first-letter:uppercase ${isActive ? "font-semibold text-brand-800" : "text-slate-500"}`}>{formatDate(d.date, lang, { weekday: "short", day: "numeric" })}</span>
                     {d.closed ? (
                       <span className="text-slate-400">{t("order.closedDay")}</span>
                     ) : c ? (
@@ -479,7 +537,12 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                         <OptionDot option={c} opt={ox.byKey.get(c)} />
                         <span className="truncate">
                           {label(c)}
-                          {(extras[d.date] ?? []).map((x) => ` + ${label(x)}`).join("")}
+                          {(extras[d.date] ?? [])
+                            .map((x) => {
+                              const v = ox.byKey.get(x)?.variants?.find((y) => y.key === variants[d.date]?.[x]);
+                              return ` + ${label(x)}${v ? ` (${variantName(v, lang).toLowerCase()})` : ""}`;
+                            })
+                            .join("")}
                         </span>
                       </span>
                     ) : (
@@ -491,7 +554,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
             })}
           </ul>
           {open && (
-            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+            <div className="mt-4 space-y-2 lg:mt-3 lg:border-t lg:border-slate-100 lg:pt-3">
               <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{t("order.allWeek")}</p>
               {canRepeat && (
                 <button type="button" className={btn("secondary", "sm", "w-full justify-start")} disabled={offline} onClick={repeat}>

@@ -2,7 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { formatDate, formatMonth, formatWeekRange, mondayOf, monthDays, weekdayIndex, workDays } from "./dates";
 import { fullName, getEaters, getOrders, getWeekMenu, type OrderCell } from "./data";
-import { ABSENT, isBuiltin, optionName, type WeekOption } from "./meals";
+import { ABSENT, isBuiltin, optionName, variantName, type WeekOption } from "./meals";
 import { getWeekOptions, getWeekOptionsMap } from "./week-options";
 import { getGuestMeals } from "./guests";
 import { makeT, type Lang } from "./i18n";
@@ -23,20 +23,29 @@ export async function getWeekSummary(week: string) {
   const closed = Object.fromEntries(menu.map((d) => [d.date, d.closed]));
   const counts: Record<string, Record<string, number>> = {};
   for (const d of days) counts[d] = Object.fromEntries([...options.map((o) => [o.key, 0]), [ABSENT, 0]]);
+  /** date → extra key → type key ("" = no type recorded) → count, for extras with types (bread). */
+  const variantCounts: Record<string, Record<string, Record<string, number>>> = {};
+  for (const d of days) variantCounts[d] = {};
   const rows = people.map((p) => {
     const cells: Record<string, OrderCell | undefined> = orders.get(p.id) ?? {};
     for (const d of days) {
       const c = cells[d];
       if (!c || closed[d]) continue;
       if (c.choice in counts[d]) counts[d][c.choice]++;
-      for (const x of c.extras ?? []) if (x in counts[d]) counts[d][x]++;
+      for (const x of c.extras ?? []) {
+        if (!(x in counts[d])) continue;
+        counts[d][x]++;
+        const v = c.variants?.[x] ?? "";
+        const per = (variantCounts[d][x] ??= {});
+        per[v] = (per[v] ?? 0) + 1;
+      }
     }
     return { id: p.id, name: fullName(p), department: p.department, dietNote: p.dietNote, cells };
   });
   // Guests count like everyone else, but only on open days and for options the week offers.
   const guests = allGuests.filter((g) => !closed[g.date] && g.choice in counts[g.date]);
   for (const g of guests) counts[g.date][g.choice] += g.quantity;
-  return { week, days, closed, rows, counts, options, guests };
+  return { week, days, closed, rows, counts, variantCounts, options, guests };
 }
 
 /** People with allergies / diet notes who have at least one lunch this week, with those days. */
@@ -49,6 +58,26 @@ export function dietNotesForWeek(s: WeekSummary) {
       days: s.days.filter((d) => !s.closed[d] && r.cells[d] && r.cells[d]!.choice !== ABSENT),
     }))
     .filter((x) => x.days.length > 0);
+}
+
+/**
+ * Totals columns for a week: each option, except that an extra with types (bread) gets one column
+ * per type ("Pâine: Albă" …) and, if some choices have no type, one "Pâine: —" column.
+ */
+export function countColumns(s: WeekSummary, lang: Lang, t: ReturnType<typeof makeT>) {
+  const opts = [...s.options.filter((o) => o.kind === "main"), ...s.options.filter((o) => o.kind === "extra")];
+  const cols: { label: string; option: WeekOption; count: (d: string) => number }[] = [];
+  for (const o of opts) {
+    const base = optionName(o, o.key, lang, t) + (o.kind === "extra" ? " (+)" : "");
+    if (o.kind === "extra" && o.variants?.length) {
+      for (const v of o.variants)
+        cols.push({ label: `${optionName(o, o.key, lang, t)}: ${variantName(v, lang)}`, option: o, count: (d) => s.variantCounts[d]?.[o.key]?.[v.key] ?? 0 });
+      const known = new Set(o.variants.map((v) => v.key));
+      const other = (d: string) => Object.entries(s.variantCounts[d]?.[o.key] ?? {}).reduce((a, [k, n]) => a + (known.has(k) ? 0 : n), 0);
+      if (s.days.some((d) => other(d) > 0)) cols.push({ label: `${optionName(o, o.key, lang, t)}: —`, option: o, count: other });
+    } else cols.push({ label: base, option: o, count: (d) => s.counts[d][o.key] });
+  }
+  return cols;
 }
 
 const BUILTIN_FILL: Record<string, string> = { standard: "FFDCE8F8", obisnuit: "FFFDECC8", dieta: "FFCCF0E8", post: "FFE4F3CC" };
@@ -79,23 +108,23 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang) {
   const tot = wb.addWorksheet(lang === "ru" ? "Итого" : "Total", { views: [{ state: "frozen", ySplit: 3 }] });
   tot.addRow([`${t("company")} — ${formatWeekRange(s.week, lang)}`]).font = { bold: true, size: 14 };
   tot.addRow([]);
-  styleHeader(tot.addRow(["", ...opts.map(label), t("admin.total"), t("optShort.absent")]));
+  const cols = countColumns(s, lang, t);
+  styleHeader(tot.addRow(["", ...cols.map((c) => c.label), t("admin.total"), t("optShort.absent")]));
   for (const d of s.days) {
-    const c = s.counts[d];
     const dayLabel = formatDate(d, lang, { weekday: "long", day: "numeric", month: "long" });
     const r = s.closed[d]
       ? tot.addRow([dayLabel, t("order.closedDay")])
-      : tot.addRow([dayLabel, ...opts.map((o) => c[o.key]), dayMeals(d), c[ABSENT]]);
+      : tot.addRow([dayLabel, ...cols.map((c) => c.count(d)), dayMeals(d), s.counts[d][ABSENT]]);
     r.eachCell((cell) => (cell.border = border));
   }
   const sum = tot.addRow([
     t("admin.total"),
-    ...opts.map((o) => s.days.reduce((a, d) => a + (s.closed[d] ? 0 : s.counts[d][o.key]), 0)),
+    ...cols.map((c) => s.days.reduce((a, d) => a + (s.closed[d] ? 0 : c.count(d)), 0)),
     s.days.reduce((a, d) => a + (s.closed[d] ? 0 : dayMeals(d)), 0),
   ]);
   sum.font = { bold: true };
   tot.getColumn(1).width = 26;
-  for (let i = 2; i <= opts.length + 3; i++) tot.getColumn(i).width = 14;
+  for (let i = 2; i <= cols.length + 3; i++) tot.getColumn(i).width = 14;
 
   // Sheet 2: the grid
   const n = opts.length;
@@ -119,7 +148,10 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang) {
         opts.map((o) => {
           const c = row.cells[d];
           if (!c || s.closed[d]) return "";
-          return c.choice === o.key || (c.extras ?? []).includes(o.key) ? "✓" : "";
+          if (c.choice === o.key) return "✓";
+          if (!(c.extras ?? []).includes(o.key)) return "";
+          // Extras with types show the type (e.g. "Albă") instead of a tick.
+          return o.variants?.length ? variantName(o.variants.find((v) => v.key === c.variants?.[o.key]), lang) : "✓";
         }),
       ),
       row.dietNote ?? "",

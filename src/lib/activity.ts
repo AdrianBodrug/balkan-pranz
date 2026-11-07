@@ -25,6 +25,7 @@ export type ActivityAction =
   | "menu.photo_removed"
   | "menu.copied"
   | "menu.options"
+  | "menu.default_extras"
   | "menu.template_saved"
   | "menu.template_applied"
   | "menu.template_deleted"

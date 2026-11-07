@@ -2,7 +2,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyPlus, LoaderCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { BUILTIN_KEYS, isBuiltin, optionName, type OptionKind, type WeekOption } from "@/lib/meals";
+import { BUILTIN_KEYS, isBuiltin, optionName, variantName, type OptionKind, type WeekOption } from "@/lib/meals";
+import type { DefaultExtra } from "@/lib/default-extras";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import {
@@ -11,14 +12,16 @@ import {
   removeOption,
   resetOptions,
   restoreBuiltinOption,
+  restoreDefaultExtra,
   updateOption,
   type OptionInput,
 } from "@/app/actions/options";
 import { OptionDot } from "./meal-visual";
+import { VariantsEditor } from "./variants-editor";
 import { btn, Card, inputCls, labelCls } from "./ui";
 
 type Res = Awaited<ReturnType<typeof addOption>>;
-const blank: OptionInput = { kind: "main", nameRo: "", nameRu: "", nameEn: "", price: "" };
+const blank: OptionInput = { kind: "main", nameRo: "", nameRu: "", nameEn: "", price: "", variants: [] };
 
 /** Per-week list of meal options: rename, remove, add main courses or opt-in extras. */
 export function WeekOptionsPanel({
@@ -26,11 +29,13 @@ export function WeekOptionsPanel({
   options,
   customized,
   canCopyPrev,
+  defaultExtras,
 }: {
   week: string;
   options: WeekOption[];
   customized: boolean;
   canCopyPrev: boolean;
+  defaultExtras: DefaultExtra[];
 }) {
   const { t, lang } = useT();
   const router = useRouter();
@@ -59,7 +64,14 @@ export function WeekOptionsPanel({
   const openEdit = (o: WeekOption) => {
     setError(null);
     setEditing(o.key);
-    setForm({ kind: o.kind, nameRo: o.nameRo ?? "", nameRu: o.nameRu ?? "", nameEn: o.nameEn ?? "", price: o.price != null ? String(o.price) : "" });
+    setForm({
+      kind: o.kind,
+      nameRo: o.nameRo ?? "",
+      nameRu: o.nameRu ?? "",
+      nameEn: o.nameEn ?? "",
+      price: o.price != null ? String(o.price) : "",
+      variants: (o.variants ?? []).map((v) => ({ key: v.key, nameRo: v.nameRo ?? "", nameRu: v.nameRu ?? "", nameEn: v.nameEn ?? "" })),
+    });
   };
 
   const fields = (o?: WeekOption) => {
@@ -104,6 +116,7 @@ export function WeekOptionsPanel({
           <label className={labelCls}>{t("wo.price")}</label>
           <input className={inputCls} inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
         </div>
+        {(o ? o.kind : form.kind) === "extra" && <VariantsEditor value={form.variants ?? []} onChange={(variants) => setForm({ ...form, variants })} />}
         {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={btn("secondary", "sm")} onClick={() => setEditing(null)}>
@@ -159,6 +172,7 @@ export function WeekOptionsPanel({
                 <span className="block text-xs text-slate-500">
                   {t(`opt.kind.${o.kind}`)}
                   {o.price != null && ` · ${o.price} MDL`}
+                  {(o.variants?.length ?? 0) > 0 && ` · ${o.variants!.map((v) => variantName(v, lang)).join(" / ")}`}
                 </span>
               </span>
               <button type="button" className={btn("ghost", "sm", "w-9 px-0")} aria-label={t("emp.edit")} title={t("emp.edit")} onClick={() => openEdit(o)}>
@@ -179,6 +193,25 @@ export function WeekOptionsPanel({
           </li>
         ))}
       </ul>
+
+      {customized && defaultExtras.some((x) => !options.some((o) => o.key === x.key)) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{t("wo.restoreExtra")}</span>
+          {defaultExtras
+            .filter((x) => !options.some((o) => o.key === x.key))
+            .map((x) => (
+              <button
+                key={x.key}
+                type="button"
+                disabled={pending}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 ring-inset hover:ring-brand-300"
+                onClick={() => run(() => restoreDefaultExtra(week, x.key))}
+              >
+                <Plus className="size-3.5" /> {optionName({ key: x.key, nameRo: x.nameRo, nameRu: x.nameRu, nameEn: x.nameEn }, x.key, lang, t)}
+              </button>
+            ))}
+        </div>
+      )}
 
       {customized && BUILTIN_KEYS.some((k) => !options.some((o) => o.key === k)) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">

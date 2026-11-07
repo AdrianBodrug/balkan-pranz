@@ -7,8 +7,8 @@ import type { Choice } from "@/lib/db/schema";
 export type Pending = {
   /** date → choice (null = cleared) */
   choices: Record<string, Choice | null>;
-  /** "date|optionKey" → ticked */
-  extras: Record<string, boolean>;
+  /** "date|optionKey" → false (unticked), true (ticked) or the chosen type key (ticked, e.g. bread "white") */
+  extras: Record<string, boolean | string>;
 };
 
 const key = (userId: number, week: string) => `pranz-pending:${userId}:${week}`;
@@ -48,9 +48,9 @@ export function queueChoices(userId: number, week: string, entries: { date: stri
   storePending(userId, week, p);
 }
 
-export function queueExtra(userId: number, week: string, date: string, optionKey: string, on: boolean) {
+export function queueExtra(userId: number, week: string, date: string, optionKey: string, on: boolean, variant?: string | null) {
   const p = loadPending(userId, week);
-  p.extras[`${date}|${optionKey}`] = on;
+  p.extras[`${date}|${optionKey}`] = on ? (variant ?? true) : false;
   storePending(userId, week, p);
 }
 

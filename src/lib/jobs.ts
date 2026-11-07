@@ -4,7 +4,7 @@ import { db, schema } from "./db";
 import { addDays, formatDate, formatDateTime, formatWeekRange, mondayOf, nowLocal, todayLocal, workDays } from "./dates";
 import { getEaters, getOrders, getWeekMenu } from "./data";
 import { getSettings, getWeekStatuses } from "./settings";
-import { dietNotesForWeek, getWeekSummary, weekWorkbook } from "./reports";
+import { countColumns, dietNotesForWeek, getWeekSummary, weekWorkbook } from "./reports";
 import { ABSENT, optionName } from "./meals";
 import { isLang, makeT, type Lang } from "./i18n";
 import { sendPush, pushConfigured } from "./push";
@@ -121,7 +121,8 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
   const th = (x: string) => `<th style="padding:6px 10px;background:#043b94;color:#fff;font:600 13px sans-serif;text-align:center">${esc(x)}</th>`;
   const td = (x: string | number, bold = false) =>
     `<td style="padding:6px 10px;border:1px solid #cbd5e1;font:${bold ? 600 : 400} 13px sans-serif;text-align:center">${esc(String(x))}</td>`;
-  const header = ["", ...opts2.map((o) => name(o.key) + (o.kind === "extra" ? " (+)" : "")), t("admin.total"), t("optShort.absent")];
+  const cols = countColumns(s, lang, t);
+  const header = ["", ...cols.map((c) => c.label), t("admin.total"), t("optShort.absent")];
   const lines: string[] = [];
   const rows = s.days.map((d) => {
     const label = formatDate(d, lang, { weekday: "long", day: "numeric", month: "long" });
@@ -131,8 +132,8 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
     }
     const c = s.counts[d];
     const total = mains.reduce((a, o) => a + c[o.key], 0);
-    lines.push(`${label}: ${opts2.map((o) => `${name(o.key)} ${c[o.key]}`).join(", ")} — ${t("admin.total")} ${total}`);
-    return `<tr>${td(label, true)}${opts2.map((o) => td(c[o.key])).join("")}${td(total, true)}${td(c[ABSENT])}</tr>`;
+    lines.push(`${label}: ${cols.map((col) => `${col.label} ${col.count(d)}`).join(", ")} — ${t("admin.total")} ${total}`);
+    return `<tr>${td(label, true)}${cols.map((col) => td(col.count(d))).join("")}${td(total, true)}${td(c[ABSENT])}</tr>`;
   });
   const sum = (key: string) => s.days.reduce((a, d) => a + (s.closed[d] ? 0 : s.counts[d][key]), 0);
   const grand = mains.reduce((a, o) => a + sum(o.key), 0);
@@ -152,7 +153,7 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
   const html = `<div style="font:14px sans-serif;color:#0f172a">
 <p>${esc(t("mail.ordersIntro", { week: range }))}</p>
 <table style="border-collapse:collapse;margin:12px 0"><tr>${header.map(th).join("")}</tr>${rows.join("")}
-<tr>${td(t("admin.total"), true)}${opts2.map((o) => td(sum(o.key), true)).join("")}${td(grand, true)}${td(sum(ABSENT), true)}</tr></table>
+<tr>${td(t("admin.total"), true)}${cols.map((col) => td(s.days.reduce((a, d) => a + (s.closed[d] ? 0 : col.count(d)), 0), true)).join("")}${td(grand, true)}${td(sum(ABSENT), true)}</tr></table>
 ${guestsHtml}
 ${notesHtml}
 <p>${esc(t("mail.ordersAttached"))}</p>

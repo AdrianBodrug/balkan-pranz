@@ -48,13 +48,8 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-slate-500">{t("order.title")}</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {me.firstName}
-          </h1>
-        </div>
+      <div className="mb-4 flex justify-end">
+        <h1 className="sr-only">{t("order.title")}</h1>
         <WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={badge} />
       </div>
       {status.open && <ReminderPrompt vapidKey={vapidPublicKey()} />}

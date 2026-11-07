@@ -7,7 +7,7 @@ import { isStaff } from "@/lib/roles";
 import { addDays, isMonday, isValidDate, mondayOf, weekdayIndex, workDays } from "@/lib/dates";
 import { getOrders } from "@/lib/data";
 import { ABSENT, isBuiltin, type WeekOption } from "@/lib/meals";
-import { getWeekOptionsMap } from "@/lib/week-options";
+import { ensureCustomized, getWeekOptionsMap } from "@/lib/week-options";
 import { getWeekStatuses } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
@@ -56,7 +56,7 @@ export async function setChoiceForUser(userId: number, entries: Entry[]): Promis
 }
 
 export type RepeatResult =
-  | { ok: true; choices: Record<string, Choice>; extras: Record<string, string[]>; copied: number; skipped: number }
+  | { ok: true; choices: Record<string, Choice>; extras: Record<string, string[]>; variants: Record<string, Record<string, string>>; copied: number; skipped: number }
   | { ok: false; error: "closed" | "invalid" | "auth" | "empty" };
 
 /** Copies the employee's own choices (and extras) from the week before onto `week`, day by day. */
@@ -75,6 +75,7 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
 
   const entries: Entry[] = [];
   const extras: Record<string, string[]> = {};
+  const variants: Record<string, Record<string, string>> = {};
   let skipped = 0;
   days.forEach((date, i) => {
     const src = last[workDays(prev)[i]];
@@ -85,6 +86,7 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
     }
     entries.push({ date, choice: src.choice });
     extras[date] = src.choice === ABSENT ? [] : (src.extras ?? []).filter((k) => extraKeys.has(k));
+    if (src.variants) variants[date] = src.variants;
   });
   if (!entries.length) return { ok: false, error: "empty" };
 
@@ -93,7 +95,17 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
   for (const e of entries) {
     await db.delete(schema.orderExtras).where(and(eq(schema.orderExtras.userId, me.id), eq(schema.orderExtras.date, e.date)));
     const keys = extras[e.date];
-    if (keys.length) await db.insert(schema.orderExtras).values(keys.map((optionKey) => ({ userId: me.id, date: e.date, optionKey })));
+    if (keys.length) {
+      await ensureCustomized(week);
+      const byKey = new Map(opts.map((o) => [o.key, o]));
+      await db.insert(schema.orderExtras).values(
+        keys.map((optionKey) => {
+          const vs = byKey.get(optionKey)?.variants;
+          const wanted = variants[e.date]?.[optionKey];
+          return { userId: me.id, date: e.date, optionKey, variant: vs?.length ? (vs.find((v) => v.key === wanted) ?? vs[0]).key : null };
+        }),
+      );
+    }
   }
   revalidatePath("/order");
   if (res.changes.length)
@@ -102,22 +114,23 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
     ok: true,
     choices: Object.fromEntries(entries.map((e) => [e.date, e.choice!])),
     extras,
+    variants,
     copied: entries.length,
     skipped,
   };
 }
 
-/** Employee ticks/unticks an extra (e.g. dessert) for a day. */
-export async function saveMyExtra(date: string, key: string, on: boolean): Promise<SaveResult> {
+/** Employee ticks/unticks an extra (e.g. dessert) for a day; `variant` picks the type (bread: white …). */
+export async function saveMyExtra(date: string, key: string, on: boolean, variant?: string | null): Promise<SaveResult> {
   const me = await getCurrentUser();
   if (!me || !me.ordersMeals) return { ok: false, error: "auth" };
-  const res = await writeExtra(me, me.id, date, key, on, false);
+  const res = await writeExtra(me, me.id, date, key, on, false, undefined, variant);
   if (res.ok) revalidatePath("/order");
   return res;
 }
 
 /** Accounting ticks/unticks an extra for someone, also after the deadline. */
-export async function setExtraForUser(userId: number, date: string, key: string, on: boolean): Promise<SaveResult> {
+export async function setExtraForUser(userId: number, date: string, key: string, on: boolean, variant?: string | null): Promise<SaveResult> {
   const me = await getCurrentUser();
   if (!me || !isStaff(me.role)) return { ok: false, error: "auth" };
   const [target] = await db
@@ -125,7 +138,7 @@ export async function setExtraForUser(userId: number, date: string, key: string,
     .from(schema.users)
     .where(eq(schema.users.id, userId));
   if (!target) return { ok: false, error: "invalid" };
-  const res = await writeExtra(target, me.id, date, key, on, true, me);
+  const res = await writeExtra(target, me.id, date, key, on, true, me, variant);
   if (res.ok) revalidatePath("/admin");
   return res;
 }
@@ -142,20 +155,37 @@ async function checkDates(dates: string[], ignoreDeadline: boolean): Promise<Sav
   return { ok: true };
 }
 
-async function writeExtra(person: Person, actorId: number, date: string, key: string, on: boolean, ignoreDeadline: boolean, actor?: Person) {
+async function writeExtra(
+  person: Person,
+  actorId: number,
+  date: string,
+  key: string,
+  on: boolean,
+  ignoreDeadline: boolean,
+  actor?: Person,
+  variantIn?: string | null,
+) {
   const ok = await checkDates([date], ignoreDeadline);
   if (!ok.ok) return ok;
   const opts = (await getWeekOptionsMap([mondayOf(date)])).get(mondayOf(date))!;
   const opt = opts.find((o) => o.key === key && o.kind === "extra");
   if (!opt) return { ok: false as const, error: "invalid" as const };
+  // Extras with types (bread): a known type, else the first one.
+  const variant = opt.variants?.length ? (opt.variants.find((v) => v.key === variantIn) ?? opt.variants[0]).key : null;
   const where = and(eq(schema.orderExtras.userId, person.id), eq(schema.orderExtras.date, date), eq(schema.orderExtras.optionKey, key));
   if (on) {
     const [main] = await db.select().from(schema.orders).where(and(eq(schema.orders.userId, person.id), eq(schema.orders.date, date)));
     if (!main || main.choice === ABSENT) return { ok: false as const, error: "needsLunch" as const };
+    // A week still on the default options is saved as it is now, so its extras never change later.
+    await ensureCustomized(mondayOf(date));
+    const updatedBy = actorId === person.id ? null : actorId;
     await db
       .insert(schema.orderExtras)
-      .values({ userId: person.id, date, optionKey: key, updatedBy: actorId === person.id ? null : actorId })
-      .onConflictDoNothing();
+      .values({ userId: person.id, date, optionKey: key, variant, updatedBy })
+      .onConflictDoUpdate({
+        target: [schema.orderExtras.userId, schema.orderExtras.date, schema.orderExtras.optionKey],
+        set: { variant, updatedBy, updatedAt: new Date() },
+      });
   } else {
     await db.delete(schema.orderExtras).where(where);
   }
@@ -163,7 +193,7 @@ async function writeExtra(person: Person, actorId: number, date: string, key: st
     action: "order.extra",
     actor: actor ?? person,
     target: actor ? person : null,
-    details: { date, key, on, labels: labelsFor([key], opts) },
+    details: { date, key, on, variant, labels: labelsFor([key], opts), variantName: opt.variants?.find((v) => v.key === variant)?.nameRo ?? null },
     ip: await clientIp(),
   });
   return { ok: true as const };

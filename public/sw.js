@@ -98,8 +98,8 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(data.title || "Prânz Balkan", {
       body: data.body || "",
-      icon: "/icons/light-192.png",
-      badge: "/icons/light-192.png",
+      icon: "/icons/light-192.png?v=2",
+      badge: "/icons/light-192.png?v=2",
       tag: data.tag || "pranz",
       data: { url: data.url || "/order" },
     }),
