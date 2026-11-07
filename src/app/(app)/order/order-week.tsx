@@ -273,6 +273,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
             {menu.map((d, i) => {
               const c = choices[d.date];
               const isActive = i === active;
+              const st = c && !d.closed ? optionStyle(ox.byKey.get(c), c) : null;
               return (
                 <button
                   key={d.date}
@@ -281,26 +282,34 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   aria-current={isActive ? "date" : undefined}
                   className={`relative flex flex-col items-center rounded-xl px-1 py-2 transition-all ${
                     isActive
-                      ? "bg-brand text-white shadow-md shadow-brand/20"
-                      : c && !d.closed
+                      ? // Selected day: the strong colour of its meal (or brand blue when nothing is chosen yet).
+                        `${st ? st.solid : "bg-brand"} text-white shadow-md shadow-black/10`
+                      : st
                         ? // Tinted with the colour of the meal chosen that day (e.g. Dietă → turquoise).
-                          `${optionStyle(ox.byKey.get(c), c).chip} ring-1 ring-inset hover:ring-2`
+                          `${st.chip} ring-1 ring-inset hover:ring-2`
                         : "bg-card text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
                   }`}
                 >
-                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-brand-100" : c && !d.closed ? "opacity-70" : "text-slate-400"}`}>
+                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-white/80" : st ? "opacity-70" : "text-slate-400"}`}>
                     {formatDate(d.date, lang, { weekday: "short" }).replace(".", "")}
                   </span>
                   <span className="text-lg leading-tight font-bold">{formatDate(d.date, lang, { day: "numeric" })}</span>
                   <span className="mt-1 flex h-4 items-center">
                     {d.closed ? (
-                      <span className={`text-[10px] ${isActive ? "text-brand-100" : "text-slate-400"}`}>—</span>
+                      <span className={`text-[10px] ${isActive ? "text-white/80" : "text-slate-400"}`}>—</span>
                     ) : c ? (
-                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-card" : optionStyle(ox.byKey.get(c), c).dot}`}>
-                        <Check className={`size-3 ${isActive ? "text-brand" : "text-white"}`} strokeWidth={3} />
+                      <span
+                        className={`flex size-4 items-center justify-center rounded-full ${
+                          isActive
+                            ? // Pale circle with a check in the meal colour; plain white on dark mode.
+                              `${st!.tick} dark:bg-white/25 dark:text-white`
+                            : `${optionStyle(ox.byKey.get(c), c).dot} text-white`
+                        }`}
+                      >
+                        <Check className="size-3" strokeWidth={3} />
                       </span>
                     ) : (
-                      <span className={`size-2 rounded-full ${isActive ? "bg-brand-300" : "bg-slate-200"}`} />
+                      <span className={`size-2 rounded-full ${isActive ? "bg-white/50" : "bg-slate-200"}`} />
                     )}
                   </span>
                 </button>
