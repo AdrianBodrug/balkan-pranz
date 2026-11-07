@@ -1,4 +1,4 @@
-import { Cake, CookingPot, Leaf, Salad, Soup, UserX, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Cake, Coffee, CookingPot, Leaf, Salad, Soup, UserX, UtensilsCrossed, Wheat, type LucideIcon } from "lucide-react";
 import { optionStyle, type WeekOption } from "@/lib/meals";
 
 const ICON: Record<string, LucideIcon> = {
@@ -7,6 +7,8 @@ const ICON: Record<string, LucideIcon> = {
   dieta: Salad,
   post: Leaf,
   absent: UserX,
+  bread: Wheat,
+  coffee: Coffee,
 };
 
 /** Photo of the meal, or a soft coloured placeholder when no photo was uploaded. */

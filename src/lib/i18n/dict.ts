@@ -41,6 +41,7 @@ const ro = {
   // order page
   "order.title": "Prânzul săptămânii",
   "order.deadlineOpen": "Poți alege până {when}",
+  "order.deadlineShort": "Până {when}",
   "order.deadlineClosed": "Alegerile pentru această săptămână sunt închise",
   "order.progress": "{n} din {total} zile completate",
   "order.notFilledNote": "Zilele necompletate până la termen sunt considerate absență — nu se comandă prânz.",
@@ -473,6 +474,7 @@ const ru: Record<DictKey, string> = {
   "login.help": "Нет пароля? Обратитесь в бухгалтерию.",
   "order.title": "Обед на неделю",
   "order.deadlineOpen": "Выбор открыт до {when}",
+  "order.deadlineShort": "До {when}",
   "order.deadlineClosed": "Выбор на эту неделю закрыт",
   "order.progress": "Заполнено {n} из {total} дней",
   "order.notFilledNote": "Дни, не заполненные до срока, считаются отсутствием — обед не заказывается.",

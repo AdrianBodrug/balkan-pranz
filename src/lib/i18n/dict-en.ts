@@ -40,6 +40,7 @@ export const en: Record<DictKey, string> = {
   "login.help": "No password? Ask the accounting department.",
   "order.title": "Lunch this week",
   "order.deadlineOpen": "You can choose until {when}",
+  "order.deadlineShort": "Until {when}",
   "order.deadlineClosed": "Choices for this week are closed",
   "order.progress": "{n} of {total} days filled in",
   "order.notFilledNote": "Days not filled in by the deadline count as absent — no lunch is ordered.",

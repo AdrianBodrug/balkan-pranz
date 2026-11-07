@@ -258,20 +258,9 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
   const current = choices[day.date];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-y-3">
-      {/* Wide screens: the day's title and the week picker share the top row, so the meal cards
-          and the summary below them start at the same height. */}
-      <div className="hidden items-end justify-between gap-2 lg:col-start-1 lg:row-start-1 lg:flex">
-        <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
-        {open && current && !day.closed && (
-          <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
-            {t("order.clearDay")}
-          </button>
-        )}
-      </div>
-      {weekNav && <div className="hidden lg:col-start-2 lg:row-start-1 lg:block">{weekNav}</div>}
-
-      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+    // Two independent columns on wide screens: the day (left) and the week picker + summary (right).
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="min-w-0">
         {(offline || queued) && (
           <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
             <CloudOff className="mt-0.5 size-4 shrink-0" />
@@ -320,7 +309,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
 
         {/* Day panel */}
         <section id="day-panel" className="mt-3 scroll-mt-40 lg:mt-0" aria-live="polite">
-          <div className="mb-3 flex items-baseline justify-between gap-2 lg:hidden">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
             {open && current && !day.closed && (
               <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
@@ -445,68 +434,72 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                 <div className="mt-5">
                   <h3 className="mb-2 text-sm font-semibold text-slate-700">{t("order.extras")}</h3>
                   {(!current || current === ABSENT) && <p className="mb-2 text-xs text-slate-500">{t("order.extrasNeedLunch")}</p>}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  {/* Small rounded tiles, three per row; more extras wrap onto the next row. */}
+                  <div className="grid max-w-md grid-cols-3 gap-3">
                     {ox.extras.map((o) => {
                       const meal = day.meals[o.key];
                       const on = (extras[day.date] ?? []).includes(o.key);
                       const can = open && !!current && current !== ABSENT;
-                      const types = o.variants ?? [];
-                      const picked = variants[day.date]?.[o.key] ?? types[0]?.key;
+                      const picked = o.variants?.find((v) => v.key === (variants[day.date]?.[o.key] ?? o.variants?.[0]?.key));
+                      const dishes = meal?.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ");
                       return (
-                        <div
+                        <button
                           key={o.key}
-                          className={`overflow-hidden rounded-2xl bg-card transition-all ${
-                            on ? "ring-2 ring-brand" : `ring-1 ring-slate-200 ${can ? "hover:ring-brand-300" : "opacity-60"}`
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          disabled={!can}
+                          title={dishes || undefined}
+                          onClick={() => toggleExtra(day.date, o.key, !on)}
+                          className={`relative flex aspect-square flex-col overflow-hidden rounded-[28%] bg-card text-left transition-all ${
+                            on ? "ring-2 ring-brand shadow-md shadow-brand/10" : `ring-1 ring-slate-200 ${can ? "hover:ring-brand-300" : "opacity-60"}`
                           }`}
                         >
-                          <label className={`relative flex ${can ? "cursor-pointer" : ""}`}>
-                            <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="h-auto min-h-20 w-24 shrink-0" />
-                            <span className="min-w-0 flex-1 p-3.5">
-                              <span className="flex items-center gap-2 pr-7 font-semibold text-slate-900">
-                                <OptionDot option={o.key} opt={o} /> {label(o.key)}
-                              </span>
-                              {meal && meal.dishes.length > 0 && (
-                                <span className="mt-1 block text-sm text-slate-600">{meal.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ")}</span>
-                              )}
-                              {!on && types.length > 0 && (
-                                <span className="mt-1 block text-xs text-slate-500">{types.map((v) => variantName(v, lang)).join(" · ")}</span>
-                              )}
-                            </span>
-                            <input
-                              type="checkbox"
-                              className="absolute top-3 right-3 size-5 accent-brand"
-                              checked={on}
-                              disabled={!can}
-                              onChange={(e) => toggleExtra(day.date, o.key, e.target.checked)}
-                            />
-                          </label>
-                          {/* Extras with types (bread): pick one once ticked. */}
-                          {on && types.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-3.5 py-2.5" role="radiogroup" aria-label={label(o.key)}>
-                              {types.map((v) => {
-                                const sel = picked === v.key;
-                                return (
-                                  <button
-                                    key={v.key}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={sel}
-                                    disabled={!open}
-                                    onClick={() => !sel && toggleExtra(day.date, o.key, true, v.key)}
-                                    className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-                                      sel ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                                    }`}
-                                  >
-                                    {variantName(v, lang)}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
+                          <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="min-h-0 w-full flex-1" />
+                          <span className="block px-2.5 py-2 text-center">
+                            <span className="block truncate text-sm font-semibold text-slate-900">{label(o.key)}</span>
+                            {on && picked && <span className="block truncate text-xs font-medium text-brand-700">{variantName(picked, lang)}</span>}
+                          </span>
+                          <span
+                            className={`absolute top-2 right-2 flex size-5 items-center justify-center rounded-full ${
+                              on ? "bg-brand text-white" : "bg-card/90 ring-1 ring-slate-300"
+                            }`}
+                          >
+                            {on && <Check className="size-3.5" strokeWidth={3} />}
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
+                  {/* Extras with types (bread): once ticked, pick the type here. */}
+                  {ox.extras
+                    .filter((o) => (o.variants?.length ?? 0) > 0 && (extras[day.date] ?? []).includes(o.key))
+                    .map((o) => {
+                      const picked = variants[day.date]?.[o.key] ?? o.variants![0].key;
+                      return (
+                        <div key={`types-${o.key}`} className="mt-3 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label(o.key)}>
+                          <span className="mr-1 text-sm font-medium text-slate-600">{label(o.key)}:</span>
+                          {o.variants!.map((v) => {
+                            const sel = picked === v.key;
+                            return (
+                              <button
+                                key={v.key}
+                                type="button"
+                                role="radio"
+                                aria-checked={sel}
+                                disabled={!open}
+                                onClick={() => !sel && toggleExtra(day.date, o.key, true, v.key)}
+                                className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                                  sel ? "bg-brand text-white" : "bg-card text-slate-700 ring-1 ring-slate-200 ring-inset hover:bg-slate-50"
+                                }`}
+                              >
+                                {variantName(v, lang)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
                 </div>
               )}
 
@@ -519,7 +512,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
       </div>
 
       {/* Summary */}
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-2 lg:self-start">
+      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+        {weekNav && <div className="hidden lg:block">{weekNav}</div>}
         <Card className="p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-slate-900">{t("order.summary")}</h2>

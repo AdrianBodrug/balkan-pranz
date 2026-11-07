@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { homeFor, requireUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
-import { addDays, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
+import { addDays, formatDate, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
 import { getWeekStatuses } from "@/lib/settings";
 import { getOrders, getWeekMenu } from "@/lib/data";
 import { getWeekOptions } from "@/lib/week-options";
@@ -45,6 +45,15 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
   ) : (
     <span className="font-medium text-slate-500">{t("order.deadlineClosed")}</span>
   );
+  // The narrow sidebar on wide screens gets a one-line version ("Până joi, 12 nov., 16:00").
+  const shortDay = formatDate(status.deadline.slice(0, 10), lang, { weekday: "short", day: "numeric", month: "short" });
+  // Mid-sentence, so Romanian and Russian weekdays start lower-case ("Până vin., 13 nov.").
+  const shortWhen = `${lang === "en" ? shortDay : shortDay.charAt(0).toLowerCase() + shortDay.slice(1)}, ${status.deadline.slice(11, 16)}`;
+  const shortBadge = status.open ? (
+    <span className="font-medium whitespace-nowrap text-emerald-700">{t("order.deadlineShort", { when: shortWhen })}</span>
+  ) : (
+    <span className="font-medium text-slate-500">{t("order.deadlineClosed")}</span>
+  );
 
   return (
     <div>
@@ -63,7 +72,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
         open={status.open}
         options={options}
         canRepeat={canRepeat}
-        weekNav={<WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={badge} full />}
+        weekNav={<WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={shortBadge} full />}
       />
     </div>
   );
