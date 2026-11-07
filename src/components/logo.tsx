@@ -1,11 +1,12 @@
-/** Balkan Pharmaceuticals B|P mark: blue in the light theme, white in the dark theme. */
-export function Logo({ className = "h-9 w-auto" }: { className?: string }) {
+/** The app icon (B|P on a plate, with fork and knife): light or dark variant to match the theme. */
+export function Logo({ className = "size-9" }: { className?: string }) {
+  const base = `${className} shrink-0 rounded-[22%] shadow-sm ring-1 ring-black/5`;
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo.svg" alt="Balkan Pharmaceuticals" className={`${className} dark:hidden`} />
+      <img src="/brand/icon-light.svg" alt="Prânz Balkan" className={`${base} dark:hidden`} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-dark.svg" alt="Balkan Pharmaceuticals" className={`${className} hidden dark:block`} />
+      <img src="/brand/icon-dark.svg" alt="Prânz Balkan" className={`${base} hidden dark:block`} />
     </>
   );
 }

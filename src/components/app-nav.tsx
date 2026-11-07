@@ -60,7 +60,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
           <Link href="/" className="shrink-0" aria-label="Prânz Balkan">
-            <Logo className="h-9 w-auto sm:h-10" />
+            <Logo className="size-10" />
           </Link>
           <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {items
