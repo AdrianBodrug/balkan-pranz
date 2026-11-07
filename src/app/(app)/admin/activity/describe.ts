@@ -1,0 +1,63 @@
+import { addDays, formatDate, formatDateTime, formatMonth, formatWeekRange } from "@/lib/dates";
+import type { DictKey, Lang, T } from "@/lib/i18n";
+
+type Details = Record<string, unknown> | null;
+const optLabel = (t: T, o: unknown) =>
+  o === null || o === undefined ? t("notFilled") : o === "absent" ? t("optShort.absent") : t(`opt.${o}` as DictKey);
+const day = (d: unknown, lang: Lang) => formatDate(String(d), lang, { weekday: "short", day: "numeric", month: "short" });
+
+function value(t: T, field: string, v: unknown) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? t("emp.yes") : "—";
+  if (field === "role") return t(`role.${v}` as DictKey);
+  return String(v);
+}
+
+/** One readable line of detail for an activity entry. */
+export function describe(action: string, d: Details, lang: Lang, t: T): string {
+  if (!d) return "";
+  switch (action) {
+    case "auth.login_failed":
+      return `${t("login.username")}: ${d.username}`;
+    case "auth.locked": {
+      const s = Number(d.lockSeconds);
+      const time = s < 60 ? `${s} ${t("unit.s")}` : s < 3600 ? `${Math.round(s / 60)} ${t("unit.min")}` : `${Math.round(s / 360) / 10} ${t("unit.h")}`;
+      return `${t("login.username")}: ${d.username} · ${t("act.lockedFor", { time })}`;
+    }
+    case "order.changed":
+    case "order.override":
+      return ((d.changes as { date: string; from: unknown; to: unknown }[]) ?? [])
+        .map((c) => `${day(c.date, lang)}: ${optLabel(t, c.from)} → ${optLabel(t, c.to)}`)
+        .join(" · ");
+    case "user.created":
+      return `${d.username} · ${value(t, "role", d.role)}`;
+    case "user.updated":
+      return Object.entries((d.changed as Record<string, { from: unknown; to: unknown }>) ?? {})
+        .map(([f, c]) => `${t(`act.f.${f}` as DictKey)}: ${value(t, f, c.from)} → ${value(t, f, c.to)}`)
+        .join(" · ");
+    case "user.credentials_sheet":
+      return t("act.accounts", { n: Number(d.count) });
+    case "menu.saved":
+      return `${day(d.date, lang)} · ${optLabel(t, d.option)}${(d.dishes as string[])?.length ? `: ${(d.dishes as string[]).join(", ")}` : ""}`;
+    case "menu.photo":
+    case "menu.photo_removed":
+      return `${day(d.date, lang)} · ${optLabel(t, d.option)}`;
+    case "settings.deadline":
+      return `${formatDate(addDays("2026-11-09", -Number(d.daysBefore)), lang, { weekday: "long" })}, ${d.time}`;
+    case "settings.prices":
+      return Object.entries((d.prices as Record<string, number>) ?? {})
+        .map(([o, p]) => `${optLabel(t, o)}: ${p} MDL`)
+        .join(" · ");
+    case "settings.week_deadline":
+      return `${formatWeekRange(String(d.weekStart), lang)} → ${d.deadline ? formatDateTime(String(d.deadline), lang) : t("act.removed")}`;
+    case "settings.closed_day_added":
+    case "settings.closed_day_removed":
+      return `${formatDate(String(d.date), lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${d.label ? ` · ${d.label}` : ""}`;
+    case "export.week":
+      return formatWeekRange(String(d.week), lang);
+    case "export.month":
+      return formatMonth(String(d.month), lang);
+    default:
+      return "";
+  }
+}

@@ -12,7 +12,7 @@ export default async function LoginPage() {
   if (me) redirect(homeFor(me.role));
   const { t } = await getT();
   return (
-    <main className="relative flex min-h-dvh flex-col bg-white">
+    <main className="relative flex min-h-dvh flex-col bg-card">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand-50 to-white" />
       <div className="relative flex justify-end p-4">
         <LangSwitch />

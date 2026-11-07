@@ -5,6 +5,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { generatePassword, hashPassword } from "@/lib/passwords";
 import { xlsxResponse } from "@/lib/reports";
 import { todayLocal } from "@/lib/dates";
+import { logActivity } from "@/lib/activity";
+import { clientIp } from "@/lib/request";
+import { clearAttemptsForUser } from "@/lib/login-limit";
 
 /**
  * POST: generates fresh passwords for every active *employee* account that has never signed in
@@ -39,7 +42,14 @@ export async function POST(req: Request) {
       .set({ passwordHash: await hashPassword(pw), mustChangePassword: true, tokenVersion: sql`${schema.users.tokenVersion} + 1` })
       .where(eq(schema.users.id, u.id));
     ws.addRow([`${u.lastName} ${u.firstName}`.trim(), u.username, pw]);
+    await clearAttemptsForUser(u.username);
   }
+  await logActivity({
+    action: "user.credentials_sheet",
+    actor: me,
+    details: { count: users.filter((u) => u.id !== me.id).length },
+    ip: await clientIp(),
+  });
   ws.getColumn(1).width = 30;
   ws.getColumn(2).width = 28;
   ws.getColumn(3).width = 20;

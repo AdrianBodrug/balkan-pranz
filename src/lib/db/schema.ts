@@ -37,6 +37,8 @@ export const users = pgTable(
     lastName: text("last_name").notNull(),
     role: text("role").$type<Role>().notNull().default("employee"),
     department: text("department"),
+    /** Free text set by accounting, e.g. the person's position ("Farmacist", "Șef depozit"). */
+    label: text("label"),
     passwordHash: text("password_hash").notNull(),
     mustChangePassword: boolean("must_change_password").notNull().default(true),
     active: boolean("active").notNull().default(true),
@@ -109,4 +111,35 @@ export const orders = pgTable(
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
+});
+
+/** Who did what, when, from where. Kept for one year. */
+export const activityLog = pgTable(
+  "activity_log",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    /** null = not signed in (e.g. a failed login) or the command line. */
+    actorId: integer("actor_id").references(() => users.id, { onDelete: "set null" }),
+    /** Snapshot so the entry stays readable if the person is renamed. */
+    actorName: text("actor_name"),
+    action: text("action").notNull(),
+    targetUserId: integer("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    targetName: text("target_name"),
+    details: jsonb("details").$type<Record<string, unknown>>(),
+    ip: text("ip"),
+  },
+  (t) => [index("activity_log_at_idx").on(t.at), index("activity_log_action_idx").on(t.action)],
+);
+
+/** Failed sign-ins per network address + username, for escalating lockouts. */
+export const loginAttempts = pgTable("login_attempts", {
+  /** "<ip>|<username>" */
+  key: text("key").primaryKey(),
+  /** Failed tries since the last lock (or since the start). */
+  failures: integer("failures").notNull().default(0),
+  /** How many locks have been applied so far; picks the next lock length. */
+  level: integer("level").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

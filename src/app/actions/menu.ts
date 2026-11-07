@@ -7,10 +7,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { isValidDate, weekdayIndex } from "@/lib/dates";
 import { isMealOption } from "@/lib/meals";
 import type { Dish, MealOption } from "@/lib/db/schema";
+import { sanitizeImage } from "@/lib/images";
+import { logActivity } from "@/lib/activity";
+import { clientIp } from "@/lib/request";
 
-async function canEditMenu() {
+async function menuEditor() {
   const me = await getCurrentUser();
-  return !!me && (me.role === "accounting" || me.role === "caterer");
+  return me && (me.role === "accounting" || me.role === "caterer") ? me : null;
 }
 
 function valid(date: string, option: string): option is MealOption {
@@ -26,7 +29,8 @@ function revalidate() {
 export type MealInput = { dishesRo: string; dishesRu: string; noteRo: string; noteRu: string };
 
 export async function saveMeal(date: string, option: string, input: MealInput) {
-  if (!(await canEditMenu()) || !valid(date, option)) return { ok: false as const };
+  const me = await menuEditor();
+  if (!me || !valid(date, option)) return { ok: false as const };
   const ro = input.dishesRo.split("\n").map((s) => s.trim());
   const ru = input.dishesRu.split("\n").map((s) => s.trim());
   const dishes: Dish[] = [];
@@ -44,19 +48,23 @@ export async function saveMeal(date: string, option: string, input: MealInput) {
     .insert(schema.meals)
     .values({ date, option, ...values })
     .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set: values });
+  await logActivity({ action: "menu.saved", actor: me, details: { date, option, dishes: dishes.map((d) => d.ro || d.ru) }, ip: await clientIp() });
   revalidate();
   return { ok: true as const };
 }
 
 const MAX_BYTES = 3 * 1024 * 1024;
-const MIMES = ["image/jpeg", "image/png", "image/webp"];
 
 export async function uploadMealImage(date: string, option: string, form: FormData) {
-  if (!(await canEditMenu()) || !valid(date, option)) return { ok: false as const };
+  const me = await menuEditor();
+  if (!me || !valid(date, option)) return { ok: false as const };
   const file = form.get("file");
-  if (!(file instanceof File) || !MIMES.includes(file.type) || file.size > MAX_BYTES) return { ok: false as const };
+  if (!(file instanceof File) || file.size > MAX_BYTES) return { ok: false as const };
+  // Never store what the browser sent: decode and re-encode it (drops metadata, rejects non-images).
+  const clean = await sanitizeImage(Buffer.from(await file.arrayBuffer()));
+  if (!clean) return { ok: false as const };
   const id = randomUUID();
-  await db.insert(schema.images).values({ id, mime: file.type, data: Buffer.from(await file.arrayBuffer()) });
+  await db.insert(schema.images).values({ id, mime: "image/jpeg", data: clean });
   const [old] = await db
     .select({ imageId: schema.meals.imageId })
     .from(schema.meals)
@@ -66,12 +74,14 @@ export async function uploadMealImage(date: string, option: string, form: FormDa
     .values({ date, option, imageId: id })
     .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set: { imageId: id, updatedAt: new Date() } });
   if (old?.imageId) await db.delete(schema.images).where(eq(schema.images.id, old.imageId));
+  await logActivity({ action: "menu.photo", actor: me, details: { date, option }, ip: await clientIp() });
   revalidate();
   return { ok: true as const, imageId: id };
 }
 
 export async function removeMealImage(date: string, option: string) {
-  if (!(await canEditMenu()) || !valid(date, option)) return { ok: false as const };
+  const me = await menuEditor();
+  if (!me || !valid(date, option)) return { ok: false as const };
   const [row] = await db
     .select({ imageId: schema.meals.imageId })
     .from(schema.meals)
@@ -82,6 +92,7 @@ export async function removeMealImage(date: string, option: string) {
       .set({ imageId: null })
       .where(and(eq(schema.meals.date, date), eq(schema.meals.option, option)));
     await db.delete(schema.images).where(eq(schema.images.id, row.imageId));
+    await logActivity({ action: "menu.photo_removed", actor: me, details: { date, option }, ip: await clientIp() });
   }
   revalidate();
   return { ok: true as const };

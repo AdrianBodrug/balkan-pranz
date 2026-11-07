@@ -54,9 +54,11 @@ export function InstallPrompt() {
 
   return (
     <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md lg:bottom-6">
-      <div className="flex gap-3 rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-200">
+      <div className="flex gap-3 rounded-2xl bg-card p-4 shadow-xl ring-1 ring-slate-200">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" className="size-12 shrink-0 rounded-xl" />
+        <img src="/icons/light-192.png" alt="" className="size-12 shrink-0 rounded-xl dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icons/dark-192.png" alt="" className="hidden size-12 shrink-0 rounded-xl dark:block" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-900">{t("install.title")}</p>
           {mode === "ios" ? (

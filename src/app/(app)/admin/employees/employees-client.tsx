@@ -14,6 +14,7 @@ type U = {
   firstName: string;
   lastName: string;
   department: string | null;
+  label: string | null;
   role: Role;
   active: boolean;
   ordersMeals: boolean;
@@ -25,7 +26,7 @@ const COLS = "grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minm
 const COLS_MD = "md:grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px]";
 const collator = new Intl.Collator("ro", { sensitivity: "base" });
 
-const empty: UserInput = { firstName: "", lastName: "", department: "", role: "employee", active: true, ordersMeals: true };
+const empty: UserInput = { firstName: "", lastName: "", department: "", label: "", role: "employee", active: true, ordersMeals: true };
 
 export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
   const { t, lang } = useT();
@@ -42,7 +43,7 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
     return users.filter(
       (u) =>
         (showInactive || u.active) &&
-        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)),
+        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""} ${u.label ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)),
     ).sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
   }, [users, q, showInactive]);
 
@@ -100,7 +101,14 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
             <li key={u.id} className={`px-4 py-3 ${u.active ? "" : "opacity-50"}`}>
               <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 ${COLS_MD}`}>
                 <div className="col-start-1 row-start-1 min-w-0">
-                  <p className="truncate font-medium text-slate-900">{name(u)}</p>
+                  <p className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium text-slate-900">{name(u)}</span>
+                    {u.label && (
+                      <span className="max-w-[55%] shrink-0 truncate rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-100 ring-inset" title={u.label}>
+                        {u.label}
+                      </span>
+                    )}
+                  </p>
                   <p className="truncate text-xs text-slate-500">
                     <span className="font-mono">{u.username}</span>
                     {u.department && <> · {u.department}</>}
@@ -137,7 +145,18 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
                     title={t("emp.edit")}
                     onClick={() => {
                       setError(null);
-                      setForm({ id: u.id, v: { firstName: u.firstName, lastName: u.lastName, department: u.department ?? "", role: u.role, active: u.active, ordersMeals: u.ordersMeals } });
+                      setForm({
+                        id: u.id,
+                        v: {
+                          firstName: u.firstName,
+                          lastName: u.lastName,
+                          department: u.department ?? "",
+                          label: u.label ?? "",
+                          role: u.role,
+                          active: u.active,
+                          ordersMeals: u.ordersMeals,
+                        },
+                      });
                     }}
                   >
                     <Pencil className="size-4" />
@@ -186,6 +205,16 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
             <div>
               <label className={labelCls}>{t("emp.department")}</label>
               <input className={inputCls} value={form.v.department} onChange={(e) => setForm({ ...form, v: { ...form.v, department: e.target.value } })} />
+            </div>
+            <div>
+              <label className={labelCls}>{t("emp.label")}</label>
+              <input
+                className={inputCls}
+                value={form.v.label}
+                maxLength={60}
+                placeholder={t("emp.labelHint")}
+                onChange={(e) => setForm({ ...form, v: { ...form.v, label: e.target.value } })}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -287,8 +316,8 @@ function SecretField({ label, value, large = false }: { label: string; value: st
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-md rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-5 flex items-start justify-between gap-3">
           <h2 className="pt-0.5 text-lg leading-snug font-bold text-slate-900">{title}</h2>
           <button className="-m-1 flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" onClick={onClose} aria-label="Close">

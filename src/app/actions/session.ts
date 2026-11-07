@@ -9,47 +9,50 @@ import { normalizeLogin } from "@/lib/usernames";
 import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from "@/lib/passwords";
 import { isLang } from "@/lib/i18n";
 import { LANG_COOKIE } from "@/lib/i18n/server";
+import { isTheme, THEME_COOKIE } from "@/lib/theme";
+import { clientIp } from "@/lib/request";
+import { logActivity } from "@/lib/activity";
+import { attemptKey, clearAttempts, lockRemaining, recordFailure, tierFor } from "@/lib/login-limit";
 
-export type FormState = { error?: string; ok?: boolean; message?: string } | undefined;
+export type FormState = { error?: string; ok?: boolean; message?: string; wait?: number } | undefined;
 
-const MAX_ATTEMPTS = 8;
 let dummy: Promise<string> | undefined;
 const dummyHash = () => (dummy ??= hashPassword("not-a-real-password"));
-const LOCK_MINUTES = 10;
 
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
-  const username = normalizeLogin(String(form.get("username") ?? ""));
-  const password = String(form.get("password") ?? "");
+  const username = normalizeLogin(String(form.get("username") ?? "")).slice(0, 100);
+  const password = String(form.get("password") ?? "").slice(0, 200);
   if (!username || !password) return { error: "login.invalid" };
 
+  const ip = await clientIp();
+  const key = attemptKey(ip, username);
+  const waiting = await lockRemaining(key);
+  if (waiting > 0) return { error: "login.lockedFor", wait: Math.ceil(waiting / 1000) };
+
   const [u] = await db.select().from(schema.users).where(eq(schema.users.username, username));
-  if (!u || !u.active) {
-    await verifyPassword(password, await dummyHash()); // even out response timing
-    return { error: "login.invalid" };
-  }
-  if (u.lockedUntil && u.lockedUntil > new Date()) return { error: "login.locked" };
+  const ok = u && u.active ? await verifyPassword(password, u.passwordHash) : (await verifyPassword(password, await dummyHash()), false);
 
-  if (!(await verifyPassword(password, u.passwordHash))) {
-    const fails = u.failedLogins + 1;
-    await db
-      .update(schema.users)
-      .set({
-        failedLogins: fails >= MAX_ATTEMPTS ? 0 : fails,
-        lockedUntil: fails >= MAX_ATTEMPTS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null,
-      })
-      .where(eq(schema.users.id, u.id));
-    return { error: fails >= MAX_ATTEMPTS ? "login.locked" : "login.invalid" };
+  if (!ok) {
+    const lockMs = await recordFailure(key, tierFor(u?.role));
+    await logActivity({
+      action: lockMs ? "auth.locked" : "auth.login_failed",
+      target: u ?? null,
+      details: { username, ...(lockMs && { lockSeconds: lockMs / 1000 }) },
+      ip,
+    });
+    return lockMs ? { error: "login.lockedFor", wait: Math.ceil(lockMs / 1000) } : { error: "login.invalid" };
   }
 
-  await db
-    .update(schema.users)
-    .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
-    .where(eq(schema.users.id, u.id));
-  await createSession(u.id, u.tokenVersion);
+  await clearAttempts(key);
+  await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, u.id));
+  await logActivity({ action: "auth.login", actor: u, ip });
+  await createSession(u.id, u.tokenVersion, u.role);
   redirect(homeFor(u.role));
 }
 
 export async function logout() {
+  const me = await getCurrentUser();
+  if (me) await logActivity({ action: "auth.logout", actor: me, ip: await clientIp() });
   await destroySession();
   redirect("/login");
 }
@@ -57,6 +60,12 @@ export async function logout() {
 export async function setLanguage(lang: string) {
   if (!isLang(lang)) return;
   (await cookies()).set(LANG_COOKIE, lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/", "layout");
+}
+
+export async function setTheme(theme: string) {
+  if (!isTheme(theme)) return;
+  (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 60 * 60 * 24 * 365 * 2, sameSite: "lax" });
   revalidatePath("/", "layout");
 }
 
@@ -79,7 +88,8 @@ export async function changePassword(_prev: FormState, form: FormData): Promise<
     })
     .where(eq(schema.users.id, me.id))
     .returning({ v: schema.users.tokenVersion });
-  await createSession(me.id, updated.v); // other devices are signed out, this one stays in
+  await createSession(me.id, updated.v, me.role); // other devices are signed out, this one stays in
+  await logActivity({ action: "auth.password_changed", actor: me, ip: await clientIp() });
   return { ok: true, message: "account.passwordChanged" };
 }
 

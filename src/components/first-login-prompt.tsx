@@ -17,8 +17,8 @@ export function FirstLoginPrompt() {
     start(() => dismissPasswordPrompt());
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
-      <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center">
+      <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-xl">
         <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand">
           <KeyRound className="size-6" />
         </div>

@@ -5,9 +5,9 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none select-none";
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm",
-  secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 active:bg-slate-100",
+  secondary: "bg-card text-slate-800 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 active:bg-slate-100",
   ghost: "text-slate-600 hover:bg-slate-100 active:bg-slate-200",
-  danger: "bg-white text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50",
+  danger: "bg-card text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50",
 };
 const sizes = { sm: "h-9 px-3", md: "h-11 px-4", lg: "h-12 px-5 text-base" };
 
@@ -16,7 +16,7 @@ export function btn(variant: Variant = "primary", size: keyof typeof sizes = "md
 }
 
 export function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <div className={`rounded-2xl bg-white ring-1 ring-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl bg-card ring-1 ring-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}>{children}</div>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
@@ -32,7 +32,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export const inputCls =
-  "block w-full rounded-xl border-0 bg-white px-3.5 h-11 text-[16px] sm:text-sm text-slate-900 ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand outline-none";
+  "block w-full rounded-xl border-0 bg-card px-3.5 h-11 text-[16px] sm:text-sm text-slate-900 ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand outline-none";
 export const labelCls = "mb-1.5 block text-sm font-medium text-slate-700";
 
 export function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {

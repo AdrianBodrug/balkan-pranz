@@ -1,26 +1,24 @@
-/** Renders public/brand/icon.svg into the PNG icons used by the manifest, iOS and the favicon. */
+/** Renders the light and dark app icons (public/brand/icon-*.svg) into the PNGs used by manifests, iOS and the tab. */
+import { mkdirSync, rmSync } from "node:fs";
 import sharp from "sharp";
 
-const src = "public/brand/icon.svg";
-const out: [string, number, number][] = [
-  ["public/icons/icon-192.png", 192, 0],
-  ["public/icons/icon-512.png", 512, 0],
-  ["public/icons/maskable-512.png", 512, 0.12],
-  ["src/app/apple-icon.png", 180, 0],
-  ["src/app/icon.png", 64, 0],
-];
+const jobs: [src: string, out: string, size: number][] = [];
+for (const t of ["light", "dark"]) {
+  jobs.push(
+    [`public/brand/icon-${t}.svg`, `public/icons/${t}-192.png`, 192],
+    [`public/brand/icon-${t}.svg`, `public/icons/${t}-512.png`, 512],
+    [`public/brand/icon-${t}-maskable.svg`, `public/icons/${t}-maskable-512.png`, 512],
+    [`public/brand/icon-${t}.svg`, `public/icons/${t}-apple-touch.png`, 180],
+    [`public/brand/icon-${t}.svg`, `public/icons/${t}-favicon.png`, 64],
+  );
+}
 
 async function main() {
-  const { mkdirSync } = await import("node:fs");
+  rmSync("public/icons", { recursive: true, force: true });
   mkdirSync("public/icons", { recursive: true });
-  for (const [file, size, pad] of out) {
-    const inner = Math.round(size * (1 - pad * 2));
-    const img = await sharp(src).resize(inner, inner).png().toBuffer();
-    await sharp({ create: { width: size, height: size, channels: 4, background: "#ffffff" } })
-      .composite([{ input: img, gravity: "center" }])
-      .png()
-      .toFile(file);
-    console.log("wrote", file);
+  for (const [src, out, size] of jobs) {
+    await sharp(src, { density: 300 }).resize(size, size).png().toFile(out);
+    console.log("wrote", out);
   }
 }
 main();

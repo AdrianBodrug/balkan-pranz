@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` utilities apply when <html class="dark"> (set from the user's theme choice). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Brand colours — Balkan Pharmaceuticals blue, sampled from the company logo (#043b94).
  * Change --brand-* here and the whole app follows.
@@ -17,8 +20,91 @@
   --brand-900: #072352;
   --background: #ffffff;
   --surface: #f6f8fb;
+  --card: #ffffff;
   --foreground: #0f172a;
-  color-scheme: light; /* the app is intentionally light-only */
+  color-scheme: light;
+}
+
+/*
+ * Dark theme. Instead of restyling every element, the colour variables are swapped:
+ * greys are inverted, light tints become dark tints, dark text shades become light.
+ * `text-white` and `--color-ink` are deliberately left alone.
+ */
+:root.dark {
+  --brand-50: color-mix(in oklab, #3b74db 14%, #111a2e);
+  --brand-100: color-mix(in oklab, #3b74db 22%, #111a2e);
+  --brand-200: color-mix(in oklab, #3b74db 36%, #111a2e);
+  --brand-300: #3d5f9e;
+  --brand-400: #5b85d6;
+  --brand-500: #4a7be0;
+  --brand-600: #3069d4;
+  --brand-700: #9ab6ea;
+  --brand-800: #c3d4f3;
+  --brand-900: #dfe8f8;
+  --background: #0a1222;
+  --surface: #0a1222;
+  --card: #111a2e;
+  --foreground: #e2e8f0;
+  color-scheme: dark;
+  --color-slate-50: #0f1829;
+  --color-slate-100: #172235;
+  --color-slate-200: #243049;
+  --color-slate-300: #334262;
+  --color-slate-400: #7d8aa3;
+  --color-slate-500: #96a3ba;
+  --color-slate-600: #b4bfd1;
+  --color-slate-700: #cfd7e4;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 14%, #111a2e);
+  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 20%, #111a2e);
+  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 32%, #111a2e);
+  --color-amber-600: oklch(82.8% 0.189 84.429);
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+  --color-teal-50: color-mix(in oklab, oklch(70.4% 0.14 182.503) 14%, #111a2e);
+  --color-teal-100: color-mix(in oklab, oklch(70.4% 0.14 182.503) 20%, #111a2e);
+  --color-teal-200: color-mix(in oklab, oklch(70.4% 0.14 182.503) 32%, #111a2e);
+  --color-teal-600: oklch(77.7% 0.152 181.912);
+  --color-teal-700: oklch(85.5% 0.138 181.071);
+  --color-teal-800: oklch(91% 0.096 180.426);
+  --color-lime-50: color-mix(in oklab, oklch(76.8% 0.233 130.85) 14%, #111a2e);
+  --color-lime-100: color-mix(in oklab, oklch(76.8% 0.233 130.85) 20%, #111a2e);
+  --color-lime-200: color-mix(in oklab, oklch(76.8% 0.233 130.85) 32%, #111a2e);
+  --color-lime-600: oklch(84.1% 0.238 128.85);
+  --color-lime-700: oklch(89.7% 0.196 126.665);
+  --color-lime-800: oklch(93.8% 0.127 124.321);
+  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 14%, #111a2e);
+  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 20%, #111a2e);
+  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 32%, #111a2e);
+  --color-emerald-600: oklch(76.5% 0.177 163.223);
+  --color-emerald-700: oklch(84.5% 0.143 164.978);
+  --color-emerald-800: oklch(90.5% 0.093 164.15);
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 14%, #111a2e);
+  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 20%, #111a2e);
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 32%, #111a2e);
+  --color-red-600: oklch(70.4% 0.191 22.216);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+  --color-red-800: oklch(88.5% 0.062 18.334);
+  --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 14%, #111a2e);
+  --color-sky-100: color-mix(in oklab, oklch(68.5% 0.169 237.323) 20%, #111a2e);
+  --color-sky-200: color-mix(in oklab, oklch(68.5% 0.169 237.323) 32%, #111a2e);
+  --color-sky-600: oklch(74.6% 0.16 232.661);
+  --color-sky-700: oklch(82.8% 0.111 230.318);
+  --color-sky-800: oklch(90.1% 0.058 230.902);
+  --color-orange-50: color-mix(in oklab, oklch(70.5% 0.213 47.604) 14%, #111a2e);
+  --color-orange-100: color-mix(in oklab, oklch(70.5% 0.213 47.604) 20%, #111a2e);
+  --color-orange-200: color-mix(in oklab, oklch(70.5% 0.213 47.604) 32%, #111a2e);
+  --color-orange-600: oklch(75% 0.183 55.934);
+  --color-orange-700: oklch(83.7% 0.128 66.29);
+  --color-orange-800: oklch(90.1% 0.076 70.697);
+  --color-green-50: color-mix(in oklab, oklch(72.3% 0.219 149.579) 14%, #111a2e);
+  --color-green-100: color-mix(in oklab, oklch(72.3% 0.219 149.579) 20%, #111a2e);
+  --color-green-200: color-mix(in oklab, oklch(72.3% 0.219 149.579) 32%, #111a2e);
+  --color-green-600: oklch(79.2% 0.209 151.711);
+  --color-green-700: oklch(87.1% 0.15 154.449);
+  --color-green-800: oklch(92.5% 0.084 155.995);
 }
 
 @theme inline {
@@ -35,6 +121,9 @@
   --color-brand-900: var(--brand-900);
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-card: var(--card);
+  /* Always-dark colour for overlays/backdrops, in both themes. */
+  --color-ink: #0b1220;
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }

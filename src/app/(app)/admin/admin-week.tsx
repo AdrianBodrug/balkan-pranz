@@ -92,7 +92,7 @@ export function AdminWeek({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className="rounded-2xl bg-white p-4 text-left ring-1 ring-slate-200/80 transition enabled:hover:ring-brand-300"
+      className="rounded-2xl bg-card p-4 text-left ring-1 ring-slate-200/80 transition enabled:hover:ring-brand-300"
     >
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{value}</div>
@@ -154,9 +154,9 @@ export function AdminWeek({
         <Card className="overflow-hidden">
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
-              <thead className="sticky top-0 z-10 bg-white">
+              <thead className="sticky top-0 z-10 bg-card">
                 <tr>
-                  <th className="sticky left-0 z-10 border-b border-slate-200 bg-white px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <th className="sticky left-0 z-10 border-b border-slate-200 bg-card px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                     {t("admin.name")}
                   </th>
                   {days.map((d) => (
@@ -172,7 +172,7 @@ export function AdminWeek({
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.id} className="group">
-                    <td className="sticky left-0 z-[1] border-b border-slate-100 bg-white px-4 py-2 font-medium whitespace-nowrap text-slate-800 group-hover:bg-slate-50">
+                    <td className="sticky left-0 z-[1] border-b border-slate-100 bg-card px-4 py-2 font-medium whitespace-nowrap text-slate-800 group-hover:bg-slate-50">
                       {r.name}
                     </td>
                     {days.map((d) => {
@@ -187,7 +187,7 @@ export function AdminWeek({
                               onClick={() => setEdit({ row: r, date: d })}
                               title={t("admin.editCell")}
                               className={`inline-flex h-8 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold ring-1 ring-inset transition hover:scale-105 ${
-                                c ? OPTION_STYLE[c.choice].chip : "bg-white text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
+                                c ? OPTION_STYLE[c.choice].chip : "bg-card text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
                               }`}
                             >
                               {c ? CHOICE_CODE[c.choice] : "?"}
@@ -216,8 +216,8 @@ export function AdminWeek({
       </section>
 
       {edit && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center" onClick={() => setEdit(null)}>
-          <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center" onClick={() => setEdit(null)}>
+          <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-sm rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold text-slate-900">{edit.row.name}</p>

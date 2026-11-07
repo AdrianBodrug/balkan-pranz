@@ -15,6 +15,20 @@
       "when": 1794059486575,
       "tag": "0001_orders_meals",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794068116391,
+      "tag": "0002_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794068973420,
+      "tag": "0003_account_label",
+      "breakpoints": true
     }
   ]
 }

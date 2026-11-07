@@ -10,6 +10,8 @@
 import { eq, sql } from "drizzle-orm";
 import { db, dbKind, schema } from "../src/lib/db";
 import { generatePassword, hashPassword } from "../src/lib/passwords";
+import { logActivity } from "../src/lib/activity";
+import { clearAttemptsForUser } from "../src/lib/login-limit";
 
 async function main() {
   const username = (process.argv[2] ?? "").trim().toLowerCase();
@@ -28,7 +30,13 @@ async function main() {
       tokenVersion: sql`${schema.users.tokenVersion} + 1`,
     })
     .where(eq(schema.users.username, username))
-    .returning({ username: schema.users.username, active: schema.users.active });
+    .returning({
+      id: schema.users.id,
+      username: schema.users.username,
+      firstName: schema.users.firstName,
+      lastName: schema.users.lastName,
+      active: schema.users.active,
+    });
 
   if (!u) {
     const admins = await db
@@ -38,6 +46,9 @@ async function main() {
     console.error(`No account "${username}". Accounting accounts: ${admins.map((a) => a.username).join(", ") || "none"}`);
     process.exit(1);
   }
+
+  await clearAttemptsForUser(u.username);
+  await logActivity({ action: "user.password_reset", actorLabel: "Terminal (npm run user:reset)", target: u, ip: "cli" });
 
   const where = dbKind() === "postgres" ? "live database" : "LOCAL dev database (DATABASE_URL not set)";
   console.log(`\nNew password for ${u.username} (${where}):\n\n    ${password}\n`);

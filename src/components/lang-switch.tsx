@@ -16,7 +16,7 @@ export function LangSwitch({ className = "" }: { className?: string }) {
           type="button"
           aria-pressed={lang === l}
           onClick={() => start(async () => { await setLanguage(l); router.refresh(); })}
-          className={`rounded-md px-2.5 py-1 uppercase transition-colors ${lang === l ? "bg-white text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+          className={`rounded-md px-2.5 py-1 uppercase transition-colors ${lang === l ? "bg-card text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
         >
           {l}
         </button>

@@ -30,7 +30,7 @@ export function MenuEditor({ menu }: { menu: DayMenu[] }) {
         const filled = MEAL_OPTIONS.filter((o) => (day.meals[o]?.dishes.length ?? 0) > 0).length;
         return (
           <details key={day.date} open={i === 0} className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-slate-200 group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl bg-card px-4 py-3.5 ring-1 ring-slate-200 group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
               <span className="flex-1 font-semibold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</span>
               {day.closed ? (
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{t("menu.closedDay")}</span>

@@ -17,6 +17,7 @@ export default async function EmployeesPage() {
       firstName: schema.users.firstName,
       lastName: schema.users.lastName,
       department: schema.users.department,
+      label: schema.users.label,
       role: schema.users.role,
       active: schema.users.active,
       ordersMeals: schema.users.ordersMeals,

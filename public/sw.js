@@ -1,9 +1,9 @@
 // Minimal service worker: makes the app installable and shows a friendly page when offline.
 const OFFLINE = "/offline.html";
-const CACHE = "pranz-v1";
+const CACHE = "pranz-v2";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/brand/logo.svg"])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/brand/logo.svg", "/brand/logo-dark.svg"])));
   self.skipWaiting();
 });
 

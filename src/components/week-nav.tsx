@@ -24,7 +24,7 @@ export function WeekNav({
 }) {
   const prev = addDays(week, -7);
   const next = addDays(week, 7);
-  const arrow = "flex size-10 items-center justify-center rounded-xl ring-1 ring-inset ring-slate-200 bg-white text-slate-600 hover:bg-slate-50";
+  const arrow = "flex size-10 items-center justify-center rounded-xl ring-1 ring-inset ring-slate-200 bg-card text-slate-600 hover:bg-slate-50";
   const disabled = "flex size-10 items-center justify-center rounded-xl text-slate-300 ring-1 ring-inset ring-slate-100";
   return (
     <div className="flex items-center gap-2">

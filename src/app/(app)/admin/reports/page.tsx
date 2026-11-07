@@ -28,7 +28,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     absent: r.rows.reduce((a, x) => a + x.counts.absent, 0),
     cost: r.rows.reduce((a, x) => a + x.cost, 0),
   } as Record<string, number>;
-  const arrow = "flex size-10 items-center justify-center rounded-xl bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50";
+  const arrow = "flex size-10 items-center justify-center rounded-xl bg-card text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50";
 
   return (
     <div className="space-y-5">

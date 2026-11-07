@@ -94,7 +94,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                   className={`relative flex flex-col items-center rounded-xl px-1 py-2 transition-all ${
                     isActive
                       ? "bg-brand text-white shadow-md shadow-brand/20"
-                      : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
+                      : "bg-card text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
                   }`}
                 >
                   <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-brand-100" : "text-slate-400"}`}>
@@ -105,7 +105,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                     {d.closed ? (
                       <span className={`text-[10px] ${isActive ? "text-brand-100" : "text-slate-400"}`}>—</span>
                     ) : c ? (
-                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-white" : OPTION_STYLE[c].dot}`}>
+                      <span className={`flex size-4 items-center justify-center rounded-full ${isActive ? "bg-card" : OPTION_STYLE[c].dot}`}>
                         <Check className={`size-3 ${isActive ? "text-brand" : "text-white"}`} strokeWidth={3} />
                       </span>
                     ) : (
@@ -170,7 +170,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                           choose(active, opt);
                         }
                       }}
-                      className={`group relative flex overflow-hidden rounded-2xl bg-white text-left transition-all sm:flex-col ${
+                      className={`group relative flex overflow-hidden rounded-2xl bg-card text-left transition-all sm:flex-col ${
                         selected
                           ? "ring-2 ring-brand shadow-lg shadow-brand/10"
                           : `ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-brand-300 hover:shadow-md" : "opacity-60"}`
@@ -211,7 +211,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
                       </div>
                       <span
                         className={`absolute top-3 right-3 flex size-6 items-center justify-center rounded-full transition-all ${
-                          selected ? "bg-brand text-white" : "bg-white/90 ring-1 ring-slate-300"
+                          selected ? "bg-brand text-white" : "bg-card/90 ring-1 ring-slate-300"
                         }`}
                       >
                         {selected && <Check className="size-4" strokeWidth={3} />}
@@ -227,11 +227,11 @@ export function OrderWeek({ menu, initial, open }: Props) {
                 disabled={!open}
                 onClick={() => choose(active, "absent")}
                 aria-pressed={current === "absent"}
-                className={`mt-3 flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left transition-all ${
+                className={`mt-3 flex w-full items-center gap-3 rounded-2xl bg-card p-4 text-left transition-all ${
                   current === "absent" ? "ring-2 ring-slate-500" : `ring-1 ring-slate-200 ${open ? "hover:ring-slate-400" : "opacity-60"}`
                 }`}
               >
-                <span className={`flex size-10 items-center justify-center rounded-full ${current === "absent" ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-500"}`}>
+                <span className={`flex size-10 items-center justify-center rounded-full ${current === "absent" ? "bg-slate-600 text-slate-50" : "bg-slate-100 text-slate-500"}`}>
                   <UserX className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -312,7 +312,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center lg:bottom-8">
         {toast && (
           <div
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-lg ${toast.kind === "ok" ? "bg-slate-900" : "bg-red-600"}`}
+            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium shadow-lg ${toast.kind === "ok" ? "bg-slate-900 text-slate-50" : "bg-red-600 text-white"}`}
           >
             {toast.kind === "ok" ? <Check className="size-4" /> : <CircleAlert className="size-4" />}
             {toast.text}
@@ -321,10 +321,10 @@ export function OrderWeek({ menu, initial, open }: Props) {
       </div>
 
       {zoom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4" onClick={() => setZoom(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/85 p-4" onClick={() => setZoom(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/api/images/${zoom}`} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
-          <button className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-white/90" aria-label={t("close")}>
+          <button className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-card/90" aria-label={t("close")}>
             <X className="size-5" />
           </button>
         </div>

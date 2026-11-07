@@ -6,6 +6,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { makeUsername } from "@/lib/usernames";
 import { generatePassword, hashPassword } from "@/lib/passwords";
 import type { Role } from "@/lib/db/schema";
+import { logActivity } from "@/lib/activity";
+import { clientIp } from "@/lib/request";
+import { clearAttemptsForUser } from "@/lib/login-limit";
 
 const ROLES: Role[] = ["employee", "accounting", "caterer"];
 
@@ -14,7 +17,17 @@ async function admin() {
   return me?.role === "accounting" ? me : null;
 }
 
-export type UserInput = { firstName: string; lastName: string; department: string; role: Role; active: boolean; ordersMeals: boolean };
+const FIELDS = ["firstName", "lastName", "department", "label", "role", "active", "ordersMeals", "username"] as const;
+
+export type UserInput = {
+  firstName: string;
+  lastName: string;
+  department: string;
+  label: string;
+  role: Role;
+  active: boolean;
+  ordersMeals: boolean;
+};
 type Result = { ok: true; username?: string; password?: string } | { ok: false; error: "emp.exists" | "emp.required" | "error" };
 
 function clean(i: UserInput) {
@@ -22,6 +35,7 @@ function clean(i: UserInput) {
     firstName: i.firstName.trim().replace(/\s+/g, " ").slice(0, 60),
     lastName: i.lastName.trim().replace(/\s+/g, " ").slice(0, 60),
     department: i.department.trim().slice(0, 80) || null,
+    label: (i.label ?? "").trim().replace(/\s+/g, " ").slice(0, 60) || null,
     role: ROLES.includes(i.role) ? i.role : "employee",
     active: !!i.active,
     ordersMeals: !!i.ordersMeals && i.role !== "caterer",
@@ -35,8 +49,13 @@ export async function createUser(input: UserInput): Promise<Result> {
   const username = makeUsername(v.firstName, v.lastName);
   const [dup] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, username));
   if (dup) return { ok: false, error: "emp.exists" };
+  const me = (await admin())!;
   const password = generatePassword();
-  await db.insert(schema.users).values({ ...v, username, passwordHash: await hashPassword(password) });
+  const [created] = await db
+    .insert(schema.users)
+    .values({ ...v, username, passwordHash: await hashPassword(password) })
+    .returning({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName });
+  await logActivity({ action: "user.created", actor: me, target: created, details: { username, role: v.role }, ip: await clientIp() });
   revalidatePath("/admin", "layout");
   return { ok: true, username, password };
 }
@@ -56,16 +75,25 @@ export async function updateUser(id: number, input: UserInput): Promise<Result> 
     .from(schema.users)
     .where(and(eq(schema.users.username, username), ne(schema.users.id, id)));
   if (dup) return { ok: false, error: "emp.exists" };
+  const [old] = await db.select().from(schema.users).where(eq(schema.users.id, id));
+  if (!old) return { ok: false, error: "error" };
+  const next = { ...v, username };
+  const changed = Object.fromEntries(
+    FIELDS.filter((f) => (old[f] ?? null) !== (next[f] ?? null)).map((f) => [f, { from: old[f] ?? null, to: next[f] ?? null }]),
+  );
   await db
     .update(schema.users)
     .set({ ...v, username, ...(v.active ? {} : { tokenVersion: sql`${schema.users.tokenVersion} + 1` }) })
     .where(eq(schema.users.id, id));
+  if (Object.keys(changed).length)
+    await logActivity({ action: "user.updated", actor: me, target: { id, ...v }, details: { changed }, ip: await clientIp() });
   revalidatePath("/admin", "layout");
   return { ok: true, username };
 }
 
 export async function resetPassword(id: number): Promise<Result> {
-  if (!(await admin())) return { ok: false, error: "error" };
+  const me = await admin();
+  if (!me) return { ok: false, error: "error" };
   const password = generatePassword();
   const [u] = await db
     .update(schema.users)
@@ -77,7 +105,9 @@ export async function resetPassword(id: number): Promise<Result> {
       tokenVersion: sql`${schema.users.tokenVersion} + 1`,
     })
     .where(eq(schema.users.id, id))
-    .returning({ username: schema.users.username });
+    .returning({ id: schema.users.id, username: schema.users.username, firstName: schema.users.firstName, lastName: schema.users.lastName });
   if (!u) return { ok: false, error: "error" };
+  await clearAttemptsForUser(u.username);
+  await logActivity({ action: "user.password_reset", actor: me, target: u, ip: await clientIp() });
   return { ok: true, username: u.username, password };
 }

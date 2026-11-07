@@ -11,6 +11,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       "Content-Type": img.mime,
       // Image ids are random and never reused, so the bytes behind an id never change.
       "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
 }

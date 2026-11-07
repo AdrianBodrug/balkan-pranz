@@ -38,10 +38,12 @@ export function PasswordForm() {
         </p>
       )}
       {state?.ok && <p className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">{t("account.passwordChanged")}</p>}
-      <button disabled={pending} className={btn("primary", "md", "w-full sm:w-auto")}>
-        {pending && <LoaderCircle className="size-4 animate-spin" />}
-        {t("account.save")}
-      </button>
+      <div className="flex justify-end pt-1">
+        <button disabled={pending} className={btn("primary", "md", "w-full sm:w-auto")}>
+          {pending && <LoaderCircle className="size-4 animate-spin" />}
+          {t("account.save")}
+        </button>
+      </div>
     </form>
   );
 }

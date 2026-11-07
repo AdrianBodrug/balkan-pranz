@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { login } from "@/app/actions/session";
 import { useT } from "@/lib/i18n/client";
@@ -10,6 +10,18 @@ export function LoginForm() {
   const { t } = useT();
   const [state, action, pending] = useActionState(login, undefined);
   const [show, setShow] = useState(false);
+  // Live countdown while this network is locked out. Starts from the server's value so the
+  // message is there on the very first render, then ticks down once per second.
+  const [tick, setTick] = useState<{ for: typeof state; left: number } | null>(null);
+  const left = state?.wait ? (tick?.for === state ? tick.left : state.wait) : 0;
+  useEffect(() => {
+    if (!state?.wait) return;
+    const until = Date.now() + state.wait * 1000;
+    const id = setInterval(() => setTick({ for: state, left: Math.max(0, Math.ceil((until - Date.now()) / 1000)) }), 1000);
+    return () => clearInterval(id);
+  }, [state]);
+  const fmt = (sec: number) =>
+    sec < 60 ? `${sec} ${t("unit.s")}` : sec < 3600 ? `${Math.ceil(sec / 60)} ${t("unit.min")}` : `${Math.round((sec / 3600) * 10) / 10} ${t("unit.h")}`;
   return (
     <form action={action} className="space-y-4">
       <div>
@@ -47,12 +59,12 @@ export function LoginForm() {
           </button>
         </div>
       </div>
-      {state?.error && (
+      {state?.error && (state.error !== "login.lockedFor" || left > 0) && (
         <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {t(state.error as DictKey)}
+          {t(state.error as DictKey, { time: fmt(left) })}
         </p>
       )}
-      <button type="submit" disabled={pending} className={btn("primary", "lg", "w-full")}>
+      <button type="submit" disabled={pending || left > 0} className={btn("primary", "lg", "w-full")}>
         {pending && <LoaderCircle className="size-5 animate-spin" />}
         {t("login.submit")}
       </button>

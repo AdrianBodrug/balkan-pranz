@@ -8,7 +8,10 @@ import { db, schema } from "./db";
 import type { Role } from "./db/schema";
 
 const COOKIE = "bp_session";
-const MAX_AGE = 60 * 60 * 24 * 90; // 90 days – people open this from a phone home screen
+/** Seconds a sign-in lasts: long for employees (home-screen app), one day for accounting. */
+const MAX_AGE_STANDARD = 60 * 60 * 24 * 90;
+const MAX_AGE_ACCOUNTING = 60 * 60 * 24;
+export const sessionMaxAge = (role: Role) => (role === "accounting" ? MAX_AGE_ACCOUNTING : MAX_AGE_STANDARD);
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -19,19 +22,20 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-export async function createSession(userId: number, tokenVersion: number) {
+export async function createSession(userId: number, tokenVersion: number, role: Role) {
+  const maxAge = sessionMaxAge(role);
   const token = await new SignJWT({ v: tokenVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(userId))
     .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
+    .setExpirationTime(`${maxAge}s`)
     .sign(secret());
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: MAX_AGE,
+    maxAge,
   });
 }
 
@@ -58,6 +62,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     const id = Number(payload.sub);
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, id));
     if (!u || !u.active || u.tokenVersion !== payload.v) return null;
+    // Enforce the role's lifetime on the server too (e.g. someone promoted to accounting keeps no 90-day login).
+    if (!payload.iat || Date.now() / 1000 - payload.iat > sessionMaxAge(u.role)) return null;
     return {
       id: u.id,
       username: u.username,
