@@ -22,10 +22,14 @@ type Props = {
   canRepeat: boolean;
   /** The week picker, shown at the top of the summary column on wide screens. */
   weekNav?: React.ReactNode;
+  /** The week picker for the phone top bar (above the day tabs). */
+  weekNavTop?: React.ReactNode;
+  /** Shown under the top bar (e.g. the reminders suggestion). */
+  notice?: React.ReactNode;
 };
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
-export function OrderWeek({ week, userId, menu, initial, open, options, canRepeat, weekNav }: Props) {
+export function OrderWeek({ week, userId, menu, initial, open, options, canRepeat, weekNav, weekNavTop, notice }: Props) {
   const { t, lang } = useT();
   const ox = indexOptions(options);
   const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
@@ -261,15 +265,10 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
     // Two independent columns on wide screens: the day (left) and the week picker + summary (right).
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
       <div className="min-w-0">
-        {(offline || queued) && (
-          <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
-            <CloudOff className="mt-0.5 size-4 shrink-0" />
-            <span>{offline ? t("offline.banner") : t("offline.sending")}</span>
-          </div>
-        )}
-        {/* Day tabs */}
-        {/* Day tabs on phones and tablets; on wide screens the summary on the right is the day picker. */}
-        <div className="sticky top-16 z-20 -mx-4 bg-surface/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0 lg:hidden">
+        {/* Phones and tablets: the top bar of this page is the week picker plus the day tabs (the app
+            header is hidden here). On wide screens the summary on the right is the day picker. */}
+        <div className="sticky top-0 z-20 -mx-4 -mt-5 border-b border-slate-200/80 bg-surface/95 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
+          {weekNavTop && <div className="mb-2.5">{weekNavTop}</div>}
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {menu.map((d, i) => {
               const c = choices[d.date];
@@ -283,10 +282,13 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   className={`relative flex flex-col items-center rounded-xl px-1 py-2 transition-all ${
                     isActive
                       ? "bg-brand text-white shadow-md shadow-brand/20"
-                      : "bg-card text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
+                      : c && !d.closed
+                        ? // Tinted with the colour of the meal chosen that day (e.g. Dietă → turquoise).
+                          `${optionStyle(ox.byKey.get(c), c).chip} ring-1 ring-inset hover:ring-2`
+                        : "bg-card text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
                   }`}
                 >
-                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-brand-100" : "text-slate-400"}`}>
+                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-brand-100" : c && !d.closed ? "opacity-70" : "text-slate-400"}`}>
                     {formatDate(d.date, lang, { weekday: "short" }).replace(".", "")}
                   </span>
                   <span className="text-lg leading-tight font-bold">{formatDate(d.date, lang, { day: "numeric" })}</span>
@@ -307,8 +309,18 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
           </div>
         </div>
 
+        <div className="mt-3 lg:mt-0">
+          {notice}
+          {(offline || queued) && (
+            <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+              <CloudOff className="mt-0.5 size-4 shrink-0" />
+              <span>{offline ? t("offline.banner") : t("offline.sending")}</span>
+            </div>
+          )}
+        </div>
+
         {/* Day panel */}
-        <section id="day-panel" className="mt-3 scroll-mt-40 lg:mt-0" aria-live="polite">
+        <section id="day-panel" className="scroll-mt-48 lg:scroll-mt-24" aria-live="polite">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
             {open && current && !day.closed && (
@@ -435,7 +447,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   <h3 className="mb-2 text-sm font-semibold text-slate-700">{t("order.extras")}</h3>
                   {(!current || current === ABSENT) && <p className="mb-2 text-xs text-slate-500">{t("order.extrasNeedLunch")}</p>}
                   {/* Small rounded tiles, three per row; more extras wrap onto the next row. */}
-                  <div className="grid max-w-md grid-cols-3 gap-3">
+                  <div className="grid max-w-xs grid-cols-3 gap-x-3 gap-y-4">
                     {ox.extras.map((o) => {
                       const meal = day.meals[o.key];
                       const on = (extras[day.date] ?? []).includes(o.key);
@@ -451,21 +463,29 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                           disabled={!can}
                           title={dishes || undefined}
                           onClick={() => toggleExtra(day.date, o.key, !on)}
-                          className={`relative flex aspect-square flex-col overflow-hidden rounded-[28%] bg-card text-left transition-all ${
-                            on ? "ring-2 ring-brand shadow-md shadow-brand/10" : `ring-1 ring-slate-200 ${can ? "hover:ring-brand-300" : "opacity-60"}`
-                          }`}
+                          className={`group flex flex-col items-center gap-1.5 text-center ${can ? "" : "opacity-50"}`}
                         >
-                          <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="min-h-0 w-full flex-1" />
-                          <span className="block px-2.5 py-2 text-center">
-                            <span className="block truncate text-sm font-semibold text-slate-900">{label(o.key)}</span>
-                            {on && picked && <span className="block truncate text-xs font-medium text-brand-700">{variantName(picked, lang)}</span>}
-                          </span>
                           <span
-                            className={`absolute top-2 right-2 flex size-5 items-center justify-center rounded-full ${
-                              on ? "bg-brand text-white" : "bg-card/90 ring-1 ring-slate-300"
+                            className={`relative block aspect-square w-full overflow-hidden rounded-[24px] transition-all ${
+                              on ? "ring-[3px] ring-brand" : `ring-1 ring-slate-200 ${can ? "group-hover:ring-brand-300" : ""}`
                             }`}
                           >
-                            {on && <Check className="size-3.5" strokeWidth={3} />}
+                            <MealVisual option={o.key} opt={o} imageId={meal?.imageId} className="size-full" />
+                            <span
+                              className={`absolute top-2 right-2 flex size-5 items-center justify-center rounded-full transition-colors ${
+                                on ? "bg-brand text-white" : "bg-white/80 ring-1 ring-slate-300"
+                              }`}
+                            >
+                              {on && <Check className="size-3.5" strokeWidth={3} />}
+                            </span>
+                          </span>
+                          <span className="w-full">
+                            <span className={`block truncate text-sm font-semibold ${on ? "text-brand-800" : "text-slate-800"}`}>{label(o.key)}</span>
+                            {on && picked ? (
+                              <span className="block truncate text-xs font-medium text-brand-700">{variantName(picked, lang)}</span>
+                            ) : dishes ? (
+                              <span className="block truncate text-xs text-slate-500">{dishes}</span>
+                            ) : null}
                           </span>
                         </button>
                       );

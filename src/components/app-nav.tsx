@@ -60,7 +60,12 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75">
+      {/* On phones the order page has its own top bar (week + days), so this header is hidden there. */}
+      <header
+        className={`sticky top-0 z-30 border-b border-slate-200/80 bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75 ${
+          path === "/order" ? "max-lg:hidden" : ""
+        }`}
+      >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
           <Link href="/" className="shrink-0" aria-label="Prânz Balkan">
             <Logo className="size-10" />
