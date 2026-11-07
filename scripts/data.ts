@@ -59,6 +59,8 @@ export const EMPLOYEES: { last: string; first: string }[] = [
 /** Shared role accounts (rename/replace from the admin page once real people are assigned). */
 export const ROLE_ACCOUNTS = [
   { username: "contabilitate", first: "Contabilitate", last: "", role: "accounting" as const },
+  // Backup admin: lets someone reset the main accounting password if it is forgotten.
+  { username: "administrator", first: "Administrator", last: "", role: "accounting" as const },
   { username: "catering", first: "Catering", last: "", role: "caterer" as const },
 ];
 

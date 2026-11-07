@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, FileKey2, KeyRound, LoaderCircle, Pencil, Plus, Search, X } from "lucide-react";
+import { Check, Copy, FileKey2, KeyRound, LoaderCircle, Pencil, Plus, Search, TriangleAlert, X } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
@@ -206,8 +206,11 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
       {secret && (
         <Modal onClose={() => setSecret(null)} title={secret.title}>
           <SecretView username={secret.username} password={secret.password} />
-          <p className="mt-3 text-sm text-amber-700">{t("emp.newPasswordHint")}</p>
-          <button className={btn("primary", "md", "mt-4 w-full")} onClick={() => setSecret(null)}>{t("close")}</button>
+          <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            {t("emp.newPasswordHint")}
+          </p>
+          <button className={btn("primary", "md", "mt-5 w-full")} onClick={() => setSecret(null)}>{t("close")}</button>
         </Modal>
       )}
     </div>
@@ -216,23 +219,36 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
 
 function SecretView({ username, password }: { username: string; password: string }) {
   const { t } = useT();
+  return (
+    <div className="space-y-3">
+      <SecretField label={t("login.username")} value={username} />
+      <SecretField label={t("login.password")} value={password} large />
+    </div>
+  );
+}
+
+function SecretField({ label, value, large = false }: { label: string; value: string; large?: boolean }) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-slate-500">{t("login.username")}</dt>
-        <dd className="font-mono font-semibold text-slate-900">{username}</dd>
-        <dt className="text-slate-500">{t("login.password")}</dt>
-        <dd className="font-mono text-lg font-semibold text-slate-900">{password}</dd>
-      </dl>
-      <button
-        className={btn("secondary", "sm", "mt-3")}
-        onClick={() => {
-          navigator.clipboard?.writeText(`${username}\n${password}`).then(() => setCopied(true));
-        }}
-      >
-        {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? t("copied") : t("copy")}
-      </button>
+    <div>
+      <p className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</p>
+      <div className="flex items-center gap-2 rounded-xl bg-slate-50 py-1.5 pr-1.5 pl-3.5 ring-1 ring-slate-200 ring-inset">
+        <span className={`min-w-0 flex-1 truncate font-mono font-semibold text-slate-900 select-all ${large ? "text-lg" : "text-base"}`}>{value}</span>
+        <button
+          type="button"
+          className={btn("secondary", "sm", "shrink-0")}
+          onClick={() =>
+            navigator.clipboard?.writeText(value).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+          }
+        >
+          {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
+          <span className="hidden sm:inline">{copied ? t("copied") : t("copy")}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -240,9 +256,9 @@ function SecretView({ username, password }: { username: string; password: string
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+      <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <h2 className="pt-0.5 text-lg leading-snug font-bold text-slate-900">{title}</h2>
           <button className="-m-1 flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" onClick={onClose} aria-label="Close">
             <X className="size-5" />
           </button>
