@@ -308,6 +308,8 @@ const ro = {
   "act.opt.removed": "eliminat",
   "act.opt.copied": "copiat din săptămâna trecută",
   "act.opt.reset": "readus la implicit",
+  "wo.restore": "Adaugă înapoi:",
+  "act.opt.restored": "readus",
   // misc
   loading: "Se încarcă…",
   back: "Înapoi",
@@ -615,6 +617,8 @@ const ru: Record<DictKey, string> = {
   "act.opt.removed": "удалено",
   "act.opt.copied": "скопировано с прошлой недели",
   "act.opt.reset": "сброшено",
+  "wo.restore": "Вернуть:",
+  "act.opt.restored": "возвращено",
   loading: "Загрузка…",
   back: "Назад",
   error: "Произошла ошибка.",

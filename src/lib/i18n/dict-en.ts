@@ -297,6 +297,8 @@ export const en: Record<DictKey, string> = {
   "act.opt.removed": "removed",
   "act.opt.copied": "copied from last week",
   "act.opt.reset": "reset to default",
+  "wo.restore": "Add back:",
+  "act.opt.restored": "added back",
   loading: "Loading…",
   back: "Back",
   error: "Something went wrong.",

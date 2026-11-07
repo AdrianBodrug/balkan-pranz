@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { addDays, isMonday, workDays } from "@/lib/dates";
-import { isBuiltin, type OptionKind } from "@/lib/meals";
+import { BUILTIN_KEYS, isBuiltin, type OptionKind } from "@/lib/meals";
 import { ensureCustomized, getWeekOptions } from "@/lib/week-options";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
@@ -136,6 +136,23 @@ export async function resetOptions(weekStart: string, confirmed: boolean): Promi
   await purge(weekStart, added);
   await db.delete(schema.weekOptions).where(eq(schema.weekOptions.weekStart, weekStart));
   await logActivity({ action: "menu.options", actor: me, details: { weekStart, change: "reset", cleared: used }, ip: await clientIp() });
+  revalidate();
+  return { ok: true };
+}
+
+/** Brings back a standard option (Standard, Obișnuit, Dietă, Post / Vegan) that was removed for this week. */
+export async function restoreBuiltinOption(weekStart: string, key: string): Promise<Res> {
+  const me = await editor();
+  if (!me) return { ok: false, error: "forbidden" };
+  if (!isMonday(weekStart) || !isBuiltin(key)) return { ok: false, error: "invalid" };
+  const { options, customized } = await getWeekOptions(weekStart);
+  if (!customized || options.some((o) => o.key === key)) return { ok: true };
+  // Standard options sort back into their usual place (positions 0–3); added options come after.
+  await db
+    .insert(schema.weekOptions)
+    .values({ weekStart, key, kind: "main", position: BUILTIN_KEYS.indexOf(key) })
+    .onConflictDoNothing();
+  await logActivity({ action: "menu.options", actor: me, details: { weekStart, change: "restored", key }, ip: await clientIp() });
   revalidate();
   return { ok: true };
 }

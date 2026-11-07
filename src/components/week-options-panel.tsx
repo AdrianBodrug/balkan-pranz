@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyPlus, LoaderCircle, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { isBuiltin, optionName, type OptionKind, type WeekOption } from "@/lib/meals";
+import { BUILTIN_KEYS, isBuiltin, optionName, type OptionKind, type WeekOption } from "@/lib/meals";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import {
@@ -10,6 +10,7 @@ import {
   copyOptionsFromPreviousWeek,
   removeOption,
   resetOptions,
+  restoreBuiltinOption,
   updateOption,
   type OptionInput,
 } from "@/app/actions/options";
@@ -178,6 +179,24 @@ export function WeekOptionsPanel({
           </li>
         ))}
       </ul>
+
+      {customized && BUILTIN_KEYS.some((k) => !options.some((o) => o.key === k)) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{t("wo.restore")}</span>
+          {BUILTIN_KEYS.filter((k) => !options.some((o) => o.key === k)).map((k) => (
+            <button
+              key={k}
+              type="button"
+              disabled={pending}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 ring-inset hover:ring-brand-300"
+              onClick={() => run(() => restoreBuiltinOption(week, k))}
+            >
+              <Plus className="size-3.5" />
+              <OptionDot option={k} /> {t(`opt.${k}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-3">
         {editing === "new" ? (

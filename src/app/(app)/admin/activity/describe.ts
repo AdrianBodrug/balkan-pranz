@@ -41,7 +41,9 @@ export function describe(action: string, d: Details, lang: Lang, t: T): string {
     case "order.extra":
       return `${day(d.date, lang)}: ${d.on ? "+" : "−"} ${optLabel(t, d.key, d.labels)}`;
     case "menu.options":
-      return `${formatWeekRange(String(d.weekStart), lang)} · ${t(`act.opt.${d.change}` as DictKey)}${d.name ? `: ${d.name}` : ""}`;
+      return `${formatWeekRange(String(d.weekStart), lang)} · ${t(`act.opt.${d.change}` as DictKey)}${
+        d.name ? `: ${d.name}` : d.change === "restored" ? `: ${optLabel(t, d.key)}` : ""
+      }`;
     case "user.created":
       return `${d.username} · ${value(t, "role", d.role)}`;
     case "user.updated":

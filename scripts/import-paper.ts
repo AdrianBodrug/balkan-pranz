@@ -15,6 +15,7 @@ import { makeUsername } from "../src/lib/usernames";
 import { workDays } from "../src/lib/dates";
 import { MEAL_OPTIONS } from "../src/lib/meals";
 import { logActivity } from "../src/lib/activity";
+import { getWeekOptions } from "../src/lib/week-options";
 import { DEMO_MENU, DEMO_WEEK } from "./data";
 import { NOTES, ROWS, WEEK } from "./paper/2026-11-09";
 
@@ -28,6 +29,21 @@ const DAY = ["Lun", "Mar", "Mie", "Joi", "Vin"];
 async function main() {
   const days = workDays(WEEK);
   console.log(`\n${apply ? "IMPORTING" : "PREVIEW (nothing is written — add --apply to import)"} · week ${days[0]} … ${days[4]} · ${dbKind() === "postgres" ? "LIVE database" : "local dev database"}\n`);
+
+  // The week must offer every option the paper uses, otherwise the choices would be stored but hidden.
+  const { options } = await getWeekOptions(WEEK);
+  const offered = new Set(options.filter((o) => o.kind === "main").map((o) => o.key));
+  const needed = [...new Set(ROWS.flatMap(([, , codes]) => codes.filter((c) => c in CODE && c !== "A").map((c) => CODE[c])))];
+  const missing = needed.filter((k) => !offered.has(k));
+  if (missing.length) {
+    const names: Record<string, string> = { standard: "Standard", obisnuit: "Obișnuit", dieta: "Dietă", post: "Post / Vegan" };
+    console.error(
+      `STOPPED — nothing written. The week ${days[0]} … ${days[4]} doesn't offer: ${missing.map((k) => names[k] ?? k).join(", ")}.\n` +
+        `The paper form uses ${missing.length > 1 ? "these options" : "this option"}. In the app go to Meniu → this week → ` +
+        `"Adaugă înapoi" (or "Revino la opțiunile implicite"), then run the import again.\n`,
+    );
+    process.exit(1);
+  }
 
   const users = await db.select().from(schema.users);
   const byUsername = new Map(users.map((u) => [u.username, u]));
