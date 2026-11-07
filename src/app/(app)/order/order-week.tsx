@@ -20,10 +20,12 @@ type Props = {
   open: boolean;
   options: WeekOption[];
   canRepeat: boolean;
+  /** The week picker, shown at the top of the summary column on wide screens. */
+  weekNav?: React.ReactNode;
 };
 type Toast = { kind: "ok" | "error"; text: string } | null;
 
-export function OrderWeek({ week, userId, menu, initial, open, options, canRepeat }: Props) {
+export function OrderWeek({ week, userId, menu, initial, open, options, canRepeat, weekNav }: Props) {
   const { t, lang } = useT();
   const ox = indexOptions(options);
   const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
@@ -256,8 +258,20 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
   const current = choices[day.date];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="min-w-0">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-y-3">
+      {/* Wide screens: the day's title and the week picker share the top row, so the meal cards
+          and the summary below them start at the same height. */}
+      <div className="hidden items-end justify-between gap-2 lg:col-start-1 lg:row-start-1 lg:flex">
+        <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
+        {open && current && !day.closed && (
+          <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
+            {t("order.clearDay")}
+          </button>
+        )}
+      </div>
+      {weekNav && <div className="hidden lg:col-start-2 lg:row-start-1 lg:block">{weekNav}</div>}
+
+      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
         {(offline || queued) && (
           <div className="mb-3 flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
             <CloudOff className="mt-0.5 size-4 shrink-0" />
@@ -305,8 +319,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
         </div>
 
         {/* Day panel */}
-        <section id="day-panel" className="mt-3 scroll-mt-40" aria-live="polite">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
+        <section id="day-panel" className="mt-3 scroll-mt-40 lg:mt-0" aria-live="polite">
+          <div className="mb-3 flex items-baseline justify-between gap-2 lg:hidden">
             <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
             {open && current && !day.closed && (
               <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
@@ -505,7 +519,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
       </div>
 
       {/* Summary */}
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+      <aside className="space-y-3 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-2 lg:self-start">
         <Card className="p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-slate-900">{t("order.summary")}</h2>

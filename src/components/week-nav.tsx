@@ -12,6 +12,7 @@ export function WeekNav({
   max,
   badge,
   extraQuery = "",
+  full = false,
 }: {
   week: string;
   base: string;
@@ -21,6 +22,8 @@ export function WeekNav({
   max?: string;
   badge?: React.ReactNode;
   extraQuery?: string;
+  /** Stretch across the container at every width (e.g. at the top of a sidebar). */
+  full?: boolean;
 }) {
   const prev = addDays(week, -7);
   const next = addDays(week, 7);
@@ -35,7 +38,7 @@ export function WeekNav({
           <ChevronLeft className="size-5" />
         </Link>
       )}
-      <div className="min-w-0 flex-1 text-center sm:flex-none sm:px-2">
+      <div className={`min-w-0 flex-1 text-center ${full ? "" : "sm:flex-none sm:px-2"}`}>
         <div className="text-[15px] font-semibold text-slate-900">{formatWeekRange(week, lang)}</div>
         {badge && <div className="mt-0.5 text-xs">{badge}</div>}
       </div>

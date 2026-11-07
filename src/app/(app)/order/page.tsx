@@ -48,12 +48,23 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
 
   return (
     <div>
-      <div className="mb-4 flex justify-end">
-        <h1 className="sr-only">{t("order.title")}</h1>
+      <h1 className="sr-only">{t("order.title")}</h1>
+      {/* Phones and tablets: the week picker on top. Wide screens: at the top of the summary column. */}
+      <div className="mb-4 flex justify-center lg:hidden">
         <WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={badge} />
       </div>
       {status.open && <ReminderPrompt vapidKey={vapidPublicKey()} />}
-      <OrderWeek key={week} week={week} userId={me.id} menu={menu} initial={mine} open={status.open} options={options} canRepeat={canRepeat} />
+      <OrderWeek
+        key={week}
+        week={week}
+        userId={me.id}
+        menu={menu}
+        initial={mine}
+        open={status.open}
+        options={options}
+        canRepeat={canRepeat}
+        weekNav={<WeekNav week={week} base="/order" lang={lang} t={t} max={maxWeek} badge={badge} full />}
+      />
     </div>
   );
 }
