@@ -2,17 +2,17 @@
  * Creates the employee + role accounts (skips ones that already exist) and default settings.
  * New passwords are written to ./credentials/*.csv (git-ignored) — never printed.
  *
- *   npm run db:seed            → accounts only (safe to run against production)
+ *   npm run db:seed            → accounts only, passwords to a local CSV (local development)
  *   npm run db:seed -- --demo  → also the 9–13 Nov 2026 menu and random sample choices (local testing)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, dbKind, schema } from "../src/lib/db";
-import { makeUsername } from "../src/lib/usernames";
 import { generatePassword, hashPassword } from "../src/lib/passwords";
 import { addDays, mondayOf, todayLocal, workDays } from "../src/lib/dates";
 import { CHOICES, MEAL_OPTIONS } from "../src/lib/meals";
-import { DEMO_MENU, DEMO_WEEK, EMPLOYEES, ROLE_ACCOUNTS } from "./data";
+import { DEMO_MENU, DEMO_WEEK } from "./data";
+import { initialAccounts } from "./accounts";
 
 const demo = process.argv.includes("--demo");
 
@@ -21,11 +21,7 @@ async function main() {
   const existing = new Set((await db.select({ u: schema.users.username }).from(schema.users)).map((r) => r.u));
   const created: { username: string; password: string; name: string; role: string }[] = [];
 
-  const all = [
-    ...EMPLOYEES.map((e) => ({ username: makeUsername(e.first, e.last), first: e.first, last: e.last, role: "employee" as const })),
-    ...ROLE_ACCOUNTS.map((a) => ({ ...a, ordersMeals: false })),
-  ];
-  for (const a of all) {
+  for (const a of initialAccounts()) {
     if (existing.has(a.username)) continue;
     const password = generatePassword();
     await db.insert(schema.users).values({
@@ -33,7 +29,7 @@ async function main() {
       firstName: a.first,
       lastName: a.last,
       role: a.role,
-      ordersMeals: "ordersMeals" in a ? a.ordersMeals : true,
+      ordersMeals: a.ordersMeals,
       passwordHash: await hashPassword(password),
     });
     existing.add(a.username);

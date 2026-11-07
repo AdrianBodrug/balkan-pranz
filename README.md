@@ -26,13 +26,16 @@ Generated passwords are written to `credentials/*.csv`. The folder is git-ignore
 
 1. Import this GitHub repository in Vercel.
 2. **Storage → Create → Neon (Postgres)** and connect it to the project. This sets `DATABASE_URL`.
-3. **Settings → Environment Variables**: add `SESSION_SECRET` (`openssl rand -base64 32`).
-4. Deploy. Database migrations run automatically during `npm run build`.
-5. Create the accounts once, from your machine, against the production database:
-   ```bash
-   DATABASE_URL="<the Neon connection string>" npm run db:seed
-   ```
-   This prints where the CSV with usernames and passwords was saved. Hand those out, or later use **Angajați → Generează și descarcă** to issue fresh ones.
+3. **Settings → Environment Variables**: add
+   - `SESSION_SECRET`: a long random string (`openssl rand -base64 32`).
+   - `ADMIN_INITIAL_PASSWORD`: the first password for the `contabilitate` and `administrator` logins, at least 10 characters.
+4. Deploy. The build creates the database tables. On the very first deploy it also creates every account from `scripts/data.ts`. No password is printed in the build logs.
+5. Open the site and sign in as `contabilitate` with `ADMIN_INITIAL_PASSWORD`. Change the password under **Cont**. Then sign in as `administrator` and change that one too, to something different, and keep it somewhere safe as the backup.
+6. **Angajați → Generează și descarcă** gives you an Excel sheet with a username and password for every employee who has never signed in. Print it or hand it out. Accounting and catering logins are never on this sheet. Use the key icon next to `catering` to give the caterer a password.
+
+After the first deploy you can delete `ADMIN_INITIAL_PASSWORD`. Later deploys never create, rename or reset accounts. From then on, people are managed only in **Angajați**.
+
+If `contabilitate` forgets its password, sign in as `administrator` and reset it with the key icon, and the other way round.
 
 Usernames are `firstname.lastname`, lowercase and without diacritics (e.g. `ana.hincu`). The login box also accepts `Ana Hîncu`.
 
@@ -48,5 +51,5 @@ Usernames are `firstname.lastname`, lowercase and without diacritics (e.g. `ana.
 | --- | --- |
 | `npm run db:generate` | Create a migration after changing `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
-| `npm run db:seed` | Create missing accounts (add `-- --demo` for the sample menu and choices) |
+| `npm run db:seed` | Local only: create missing accounts, passwords to `credentials/*.csv` (add `-- --demo` for the sample menu and choices) |
 | `npm run icons` | Regenerate PNG icons from `public/brand/icon.svg` |
