@@ -53,7 +53,7 @@ export function InstallPrompt() {
   const [before, after] = t("install.iosSteps").split("{share}");
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md md:bottom-6">
+    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md lg:bottom-6">
       <div className="flex gap-3 rounded-2xl bg-white p-4 shadow-xl ring-1 ring-slate-200">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" className="size-12 shrink-0 rounded-xl" />

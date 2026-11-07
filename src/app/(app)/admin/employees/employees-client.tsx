@@ -20,6 +20,11 @@ type U = {
   lastLoginAt: string | null;
 };
 
+/** Name · Role · Lunch · Last login · Actions */
+const COLS = "grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px] gap-x-3";
+const COLS_MD = "md:grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px]";
+const collator = new Intl.Collator("ro", { sensitivity: "base" });
+
 const empty: UserInput = { firstName: "", lastName: "", department: "", role: "employee", active: true, ordersMeals: true };
 
 export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
@@ -33,12 +38,12 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
   const [pending, start] = useTransition();
 
   const list = useMemo(() => {
-    const n = q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const n = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return users.filter(
       (u) =>
         (showInactive || u.active) &&
-        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(n)),
-    );
+        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)),
+    ).sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
   }, [users, q, showInactive]);
 
   const name = (u: { firstName: string; lastName: string }) => `${u.lastName} ${u.firstName}`.trim();
@@ -81,43 +86,70 @@ export function EmployeesClient({ users, meId }: { users: U[]; meId: number }) {
         </button>
       </div>
 
-      <Card className="divide-y divide-slate-100">
-        {list.map((u) => (
-          <div key={u.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 ${u.active ? "" : "opacity-50"}`}>
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="font-medium text-slate-900">{name(u)}</p>
-              <p className="truncate text-xs text-slate-500">
-                <span className="font-mono">{u.username}</span>
-                {u.department && <> · {u.department}</>}
-              </p>
-            </div>
-            {!u.ordersMeals && u.role !== "caterer" && (
-              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">{t("emp.noMeals")}</span>
-            )}
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.role === "employee" ? "bg-slate-100 text-slate-600" : "bg-brand-50 text-brand-700"}`}>
-              {t(`role.${u.role}` as DictKey)}
-            </span>
-            <span className={`w-28 text-xs ${u.lastLoginAt ? "text-slate-500" : "text-amber-600"}`} title={t("emp.lastLogin")}>
-              {lastLogin(u.lastLoginAt)}
-            </span>
-            <div className="flex gap-1">
-              <button
-                className={btn("ghost", "sm")}
-                aria-label={t("emp.edit")}
-                title={t("emp.edit")}
-                onClick={() => {
-                  setError(null);
-                  setForm({ id: u.id, v: { firstName: u.firstName, lastName: u.lastName, department: u.department ?? "", role: u.role, active: u.active, ordersMeals: u.ordersMeals } });
-                }}
-              >
-                <Pencil className="size-4" />
-              </button>
-              <button className={btn("ghost", "sm")} aria-label={t("emp.resetPassword")} title={t("emp.resetPassword")} onClick={() => reset(u)} disabled={pending}>
-                <KeyRound className="size-4" />
-              </button>
-            </div>
-          </div>
-        ))}
+      <Card className="overflow-hidden">
+        {/* Column headers (tablet and up) */}
+        <div className={`hidden border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs font-semibold tracking-wide text-slate-500 uppercase md:grid ${COLS}`}>
+          <span>{t("admin.name")}</span>
+          <span>{t("emp.role")}</span>
+          <span>{t("emp.lunch")}</span>
+          <span>{t("emp.lastLogin")}</span>
+          <span className="text-right">{t("emp.actions")}</span>
+        </div>
+        <ul className="divide-y divide-slate-100">
+          {list.map((u) => (
+            <li key={u.id} className={`px-4 py-3 ${u.active ? "" : "opacity-50"}`}>
+              <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 ${COLS_MD}`}>
+                <div className="col-start-1 row-start-1 min-w-0">
+                  <p className="truncate font-medium text-slate-900">{name(u)}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    <span className="font-mono">{u.username}</span>
+                    {u.department && <> · {u.department}</>}
+                  </p>
+                </div>
+                {/* Phones: one wrapped line under the name. Tablet and up: three table cells. */}
+                <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:contents">
+                  <span className="md:col-start-2 md:row-start-1">
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${u.role === "employee" ? "bg-slate-100 text-slate-600" : "bg-brand-50 text-brand-700"}`}>
+                      {t(`role.${u.role}` as DictKey)}
+                    </span>
+                  </span>
+                  <span className="md:col-start-3 md:row-start-1">
+                    {u.role === "caterer" ? (
+                      <span className="hidden text-sm text-slate-300 md:inline">—</span>
+                    ) : u.ordersMeals ? (
+                      <span className="hidden items-center gap-1 text-sm text-slate-600 md:inline-flex">
+                        <Check className="size-4 text-emerald-600" />
+                        {t("emp.yes")}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs whitespace-nowrap text-slate-500 ring-1 ring-slate-200">{t("emp.noMeals")}</span>
+                    )}
+                  </span>
+                  <span className={`text-xs whitespace-nowrap md:col-start-4 md:row-start-1 md:text-sm ${u.lastLoginAt ? "text-slate-500" : "text-amber-600"}`}>
+                    <span className="md:hidden">{t("emp.lastLogin")}: </span>
+                    {lastLogin(u.lastLoginAt)}
+                  </span>
+                </div>
+                <div className="col-start-2 row-start-1 flex justify-end gap-1 md:col-start-5">
+                  <button
+                    className={btn("ghost", "sm", "w-9 px-0")}
+                    aria-label={t("emp.edit")}
+                    title={t("emp.edit")}
+                    onClick={() => {
+                      setError(null);
+                      setForm({ id: u.id, v: { firstName: u.firstName, lastName: u.lastName, department: u.department ?? "", role: u.role, active: u.active, ordersMeals: u.ordersMeals } });
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </button>
+                  <button className={btn("ghost", "sm", "w-9 px-0")} aria-label={t("emp.resetPassword")} title={t("emp.resetPassword")} onClick={() => reset(u)} disabled={pending}>
+                    <KeyRound className="size-4" />
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
         {list.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-500">{t("admin.noResults")}</p>}
       </Card>
 

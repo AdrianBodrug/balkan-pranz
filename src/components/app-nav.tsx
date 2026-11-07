@@ -61,7 +61,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
           <Link href="/" className="shrink-0" aria-label="Prânz Balkan">
             <Logo className="h-8 w-auto sm:h-9" />
           </Link>
-          <nav className="hidden flex-1 items-center gap-1 md:flex">
+          <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {items
               .filter((i) => i.href !== "/account")
               .map((i) => (
@@ -89,7 +89,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
             >
               {initials || <UserRound className="size-4" />}
             </Link>
-            <form action={logout} className="hidden md:block">
+            <form action={logout} className="hidden lg:block">
               <button className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label={t("logout")} title={t("logout")}>
                 <LogOut className="size-5" />
               </button>
@@ -99,7 +99,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
       </header>
 
       {/* Bottom tab bar on phones */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg">
           {items.map((i) => {
             const active = isActive(i);

@@ -309,7 +309,7 @@ export function OrderWeek({ menu, initial, open }: Props) {
       </aside>
 
       {/* Toast */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center md:bottom-8">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center lg:bottom-8">
         {toast && (
           <div
             className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-lg ${toast.kind === "ok" ? "bg-slate-900" : "bg-red-600"}`}

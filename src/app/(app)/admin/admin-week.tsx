@@ -58,9 +58,9 @@ export function AdminWeek({
   }, [rows]);
 
   const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const needle = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return rows.filter((r) => {
-      if (needle && !r.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(needle)) return false;
+      if (needle && !r.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(needle)) return false;
       if (opt) {
         const ds = day ? [day] : openDays;
         if (!ds.some((d) => r.cells[d]?.choice === opt)) return false;
