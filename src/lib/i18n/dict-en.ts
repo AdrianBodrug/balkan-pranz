@@ -28,7 +28,7 @@ export const en: Record<DictKey, string> = {
   "login.title": "Sign in",
   "login.subtitle": "Choose your lunch for next week.",
   "login.username": "Username",
-  "login.usernameHint": "firstname.lastname, e.g. ana.hincu",
+  "login.usernameHint": "firstname.lastname, e.g. ion.popescu",
   "login.password": "Password",
   "login.submit": "Sign in",
   "login.invalid": "Wrong username or password.",
