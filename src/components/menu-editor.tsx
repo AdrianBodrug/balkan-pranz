@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, ChevronDown, Copy, CopyPlus, LoaderCircle, Trash2 } from "lucide-react";
+import { Camera, Check, ChevronDown, CopyPlus, LoaderCircle, Trash2 } from "lucide-react";
 import type { MealOption } from "@/lib/db/schema";
 import type { DayMenu, MealInfo } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
@@ -79,7 +79,6 @@ function MealForm({
   const dirty = JSON.stringify(v) !== JSON.stringify(saved);
   const opt = options.find((o) => o.key === option);
   const nameOf = (k: string) => optionName(options.find((o) => o.key === k), k, lang, t);
-  const others = options.map((o) => o.key).filter((o) => o !== option && (day.meals[o]?.dishes.length ?? 0) > 0);
 
   const set = (k: keyof MealInput) => (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
     setV({ ...v, [k]: e.target.value });
@@ -119,28 +118,6 @@ function MealForm({
           {nameOf(option)}
           {opt?.kind === "extra" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-slate-500 uppercase">extra</span>}
         </h3>
-        {others.length > 0 && (
-          <label className="relative flex items-center gap-1 text-xs font-medium text-slate-500">
-            <Copy className="size-3.5" />
-            <select
-              className="appearance-none bg-transparent pr-1 outline-none hover:text-slate-800"
-              value=""
-              onChange={(e) => {
-                const src = day.meals[e.target.value as MealOption];
-                if (src) setV({ ...toInput(src), noteRo: v.noteRo, noteRu: v.noteRu });
-              }}
-            >
-              <option value="" disabled>
-                {t("menu.copyFrom")}…
-              </option>
-              {others.map((o) => (
-                <option key={o} value={o}>
-                  {nameOf(o)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
       <div className="space-y-3 p-4">
         <div className="flex gap-3">

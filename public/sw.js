@@ -1,13 +1,13 @@
 // Service worker: installable app, offline copies of the pages you visited, and lunch reminders.
 const OFFLINE = "/offline.html";
-const SHELL = "pranz-v6"; // offline page + icon
+const SHELL = "pranz-v7"; // offline page + icon
 const PAGES = "pranz-pages"; // signed-in pages, deleted at sign-out
 const ASSETS = "pranz-assets"; // versioned JS/CSS, icons and meal photos
 const KEEP = [SHELL, PAGES, ASSETS];
 const HOMES = ["/order", "/admin", "/catering"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE, "/brand/icon-light.svg"])));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE, "/brand/app-icon.png"])));
   self.skipWaiting();
 });
 

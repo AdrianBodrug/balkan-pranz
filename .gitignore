@@ -45,3 +45,6 @@ next-env.d.ts
 /credentials/
 .claude/
 !.env.example
+
+# exported logo files (made on demand, not needed by the app)
+/design/logo/bp-*

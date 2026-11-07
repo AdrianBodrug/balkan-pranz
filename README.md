@@ -111,7 +111,7 @@ By default the import keeps choices people already made in the app and menu entr
 ## Branding
 
 - Logo: `public/brand/logo.svg` (and `logo-dark.svg`) is the B|P mark, traced from the company logo with the text and the "Pro Health" label removed.
-- App icon: `public/brand/icon-light.svg` and `icon-dark.svg`, plus `-maskable` versions for Android. The light icon is also the logo inside the app. After editing them, run `npm run icons`.
+- App icon ("B|P Meniul"): made from `design/logo/source-meniul.jpg`. `npm run icons` cuts it out of its black background and writes the in-app logo (`public/brand/app-icon.png`), the favicon and the home-screen icons (`public/icons/`). To change the icon, replace that file and run the command again.
 - Colours: `--brand-*` variables at the top of `src/app/globals.css`. The main blue `#043b94` is sampled from the logo. Dark mode remaps the colours under `:root.dark`.
 
 ## Useful scripts

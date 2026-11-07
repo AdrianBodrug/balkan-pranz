@@ -195,3 +195,23 @@ body {
 dialog::backdrop {
   background: rgb(15 23 42 / 0.45);
 }
+
+/* "Printează ziua": print only the day's names list, on a white page. */
+@media print {
+  body:has([data-print-area]) * {
+    visibility: hidden;
+  }
+  [data-print-area],
+  [data-print-area] * {
+    visibility: visible;
+  }
+  [data-print-area] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    color: #000;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

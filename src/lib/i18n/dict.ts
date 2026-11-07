@@ -205,7 +205,6 @@ const ro = {
   "menu.removePhoto": "Elimină",
   "menu.save": "Salvează",
   "menu.saved": "Salvat",
-  "menu.copyFrom": "Copiază din",
   "menu.empty": "Necompletat",
   "menu.closedDay": "Zi liberă",
   "menu.copyToDays": "Copiază în alte zile",
@@ -408,6 +407,8 @@ const ro = {
   "act.a.menu.template_saved": "a salvat un șablon de meniu",
   "act.a.menu.template_applied": "a aplicat un șablon de meniu",
   "act.a.menu.template_deleted": "a șters un șablon de meniu",
+  "cat.printDay": "Printează ziua",
+  "cat.dayMeals": "{n} prânzuri",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -610,7 +611,6 @@ const ru: Record<DictKey, string> = {
   "menu.removePhoto": "Удалить",
   "menu.save": "Сохранить",
   "menu.saved": "Сохранено",
-  "menu.copyFrom": "Скопировать из",
   "menu.empty": "Не заполнено",
   "menu.closedDay": "Выходной",
   "menu.copyToDays": "Скопировать на другие дни",
@@ -809,6 +809,8 @@ const ru: Record<DictKey, string> = {
   "act.a.menu.template_saved": "сохранил шаблон меню",
   "act.a.menu.template_applied": "применил шаблон меню",
   "act.a.menu.template_deleted": "удалил шаблон меню",
+  "cat.printDay": "Распечатать день",
+  "cat.dayMeals": "обедов: {n}",
 };
 
 export const DICTS = { ro, ru, en } as const;

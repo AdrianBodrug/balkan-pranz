@@ -197,7 +197,6 @@ export const en: Record<DictKey, string> = {
   "menu.removePhoto": "Remove",
   "menu.save": "Save",
   "menu.saved": "Saved",
-  "menu.copyFrom": "Copy from",
   "menu.empty": "Not filled in",
   "menu.closedDay": "Day off",
   "menu.copyToDays": "Copy to other days",
@@ -396,4 +395,6 @@ export const en: Record<DictKey, string> = {
   "act.a.menu.template_saved": "saved a menu template",
   "act.a.menu.template_applied": "applied a menu template",
   "act.a.menu.template_deleted": "deleted a menu template",
+  "cat.printDay": "Print this day",
+  "cat.dayMeals": "{n} lunches",
 };
