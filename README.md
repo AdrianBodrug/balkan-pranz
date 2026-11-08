@@ -1,8 +1,10 @@
-# Prânz Balkan
+# Balkan-Lunch-App
 
-Internal web app for **Balkan Pharmaceuticals** employees to choose their weekday lunch. It replaces the weekly paper form.
+Internal web app for **Balkan Pharmaceuticals** employees to choose their weekday lunch. It replaces the weekly paper form. Inside the app it is called *Prânz Balkan*.
 
 Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`).
+
+**How to use the app, step by step for each profile:** see [HOW-TO-USE.md](HOW-TO-USE.md).
 
 ## What it does
 
@@ -25,13 +27,22 @@ Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`
 - **Reminder before the deadline**: employees can turn on a notification on their phone or computer, from the order page or **Cont**. On the last day before the deadline, everyone with empty days gets one reminder. On iPhone this works only after the app is added to the home screen.
 - **Automatic order email**: once a week's deadline has passed, the totals and the Excel file are emailed to the addresses set in **Setări → Comenzi pe email**. The same place has **Trimite acum**, for sending a week again after late changes.
 - **Public holidays**: Moldovan public holidays and the Chișinău city day (14 October) are added to the days without lunch automatically, for this year and next. Remove one in **Setări** if the company works that day; it won't be added again.
-- **Allergies and diet notes**: each employee can write one line under **Cont** (e.g. "fără nuci"), and accounting can set it in **Angajați**. It is visible only to the kitchen and accounting: on the catering page, marked ⚠ in the overview, in a column of the Excel file and in the orders email.
+- **Allergies and diet notes**: each employee can write one line under **Cont** (e.g. "fără nuci"), and accounting can set it in **Angajați**. It is visible only to the kitchen and accounting: on the catering page, as an amber tag under the name in the overview (full text in the edit popup), in a column of the Excel file and in the orders email.
 - **Guests and visitors**: on **Prezentare**, accounting adds meals for people without an account (a visit, a trainee, a training day), with the number of portions. They count in every total, the caterer's lists, the Excel file, the email and the monthly report (as one "Oaspeți" row).
+- **Test notification**: **Setări → Notificări** sends someone who has reminders on the notification they would get right now (the reminder if they have empty days, otherwise a thank-you), to check it reaches their phone.
+- **Employee filters**: **Angajați** filters by role, lunch (including "with allergies / notes") and last sign-in.
 - **Menu templates**: on **Meniu**, save a week's menu (dishes, photos and its options) under a name, then tick one or more coming weeks to apply it to. Applying replaces the menu for the template's days, adds the template's options, and never removes an option somebody already chose.
 - **Extras every week**: on **Meniu**, catering and accounting keep a list of extras offered in every new week, starting with *Pâine* (types: albă, integrală, neagră) and *Cafea*. An extra can have types; employees then pick one, and totals, the names list, the Excel file and the email count each type. A week that has its own option list keeps it; the missing default extras can be added to it with one click.
 - **Offline**: pages you opened before still open without internet. Choices made offline are kept on the device and sent as soon as the connection is back. If the deadline passed in the meantime, the app says so and shows the saved state.
 
-The interface is in Romanian, Russian and English. Language and light/dark theme are chosen under **Cont**. The app works on phones and desktops and can be installed to the home screen on Android and iOS. The home-screen icon follows the chosen theme.
+The interface is in Romanian, Russian and English. Language and light/dark theme are chosen under **Cont**. The app works on phones and desktops and can be installed to the home screen on Android and iOS.
+
+**Screens adapt to the device:**
+
+- *Prânzul meu* (order page): on phones the top bar is the week picker plus day tabs, each day tinted with the colour of its chosen meal. On computers the day and meal cards are on the left and the week picker plus summary (which is also the day picker) on the right.
+- *Prezentare*, *Rapoarte* and the caterer's *Comenzi* show one day at a time or a list on phones, and the full week tables on computers.
+- *Meniu* is split into three tabs: *Meniul pe zile* (dishes and photos per day), *Opțiuni* (the week's options and the extras offered every week) and *Șabloane* (templates).
+- *Cont* groups the settings (Preferințe, Bucătărie, Administrare, Securitate); signing out asks for confirmation.
 
 ## Security
 
@@ -112,8 +123,8 @@ By default the import keeps choices people already made in the app and menu entr
 ## Branding
 
 - Logo: `public/brand/logo.svg` (and `logo-dark.svg`) is the B|P mark, traced from the company logo with the text and the "Pro Health" label removed.
-- App icon ("B|P Meniul"): made from `design/logo/source-meniul.jpg`. `npm run icons` cuts it out of its black background and writes the in-app logo (`public/brand/app-icon.png`), the favicon and the home-screen icons (`public/icons/`). To change the icon, replace that file and run the command again.
-- Colours: `--brand-*` variables at the top of `src/app/globals.css`. The main blue `#043b94` is sampled from the logo. Dark mode remaps the colours under `:root.dark`.
+- App icon ("B|P Meniul"): made from `design/logo/source-meniul.jpg`. `npm run icons` cuts it out of its black background and writes the in-app logo (`public/brand/app-icon.png`), the favicon and the home-screen icons (`public/icons/`, the same icon for light and dark mode). To change the icon, replace that file, run the command, and bump `ICON_VERSION` in `src/lib/icon-version.ts` (and the `?v=` in the two `public/manifest-*.webmanifest` files) so browsers fetch the new files instead of a cached copy.
+- Colours: `--brand-*` variables at the top of `src/app/globals.css`. The main blue `#043b94` is sampled from the logo. Dark mode remaps the colours under `:root.dark`. Each meal option has its own colour set (dot, light tint, strong fill) in `src/lib/meals.ts`.
 
 ## Useful scripts
 
@@ -125,4 +136,4 @@ By default the import keeps choices people already made in the app and menu entr
 | `npm run db:seed` | Local only: create missing accounts, passwords to `credentials/*.csv` (add `-- --demo` for the sample menu and choices) |
 | `npm run user:reset -- <username>` | Set a new random password for one account (uses `DATABASE_URL` if set) |
 | `npm run import:paper` | Preview or import a transcribed paper week (see above) |
-| `npm run icons` | Regenerate the PNG icons from `public/brand/icon-*.svg` |
+| `npm run icons` | Rebuild the app icon, favicon and home-screen icons from `design/logo/source-meniul.jpg` |
