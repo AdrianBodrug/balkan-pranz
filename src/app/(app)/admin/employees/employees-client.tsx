@@ -37,6 +37,11 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
   const router = useRouter();
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
+  const [roleF, setRoleF] = useState<Role | "all">("all");
+  const [lunchF, setLunchF] = useState<"all" | "yes" | "no" | "notes">("all");
+  const [loginF, setLoginF] = useState<"all" | "never" | "week" | "month">("all");
+  // The moment the page opened, for "last sign-in" filters (kept stable across renders).
+  const [now] = useState(() => Date.now());
   const [form, setForm] = useState<{ id: number | null; v: UserInput } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ title: string; username: string; password: string } | null>(null);
@@ -44,12 +49,30 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
 
   const list = useMemo(() => {
     const n = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    return users.filter(
-      (u) =>
-        (showInactive || u.active) &&
-        (!n || `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""} ${u.label ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(n)),
-    ).sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
-  }, [users, q, showInactive]);
+    const days = (iso: string | null) => (iso ? (now - new Date(iso).getTime()) / 86_400_000 : Infinity);
+    return users
+      .filter(
+        (u) =>
+          (showInactive || u.active) &&
+          (roleF === "all" || u.role === roleF) &&
+          (lunchF === "all" ||
+            (lunchF === "yes" && u.ordersMeals && u.role !== "caterer") ||
+            (lunchF === "no" && (!u.ordersMeals || u.role === "caterer")) ||
+            (lunchF === "notes" && !!u.dietNote)) &&
+          (loginF === "all" ||
+            (loginF === "never" && !u.lastLoginAt) ||
+            (loginF === "week" && days(u.lastLoginAt) <= 7) ||
+            (loginF === "month" && !!u.lastLoginAt && days(u.lastLoginAt) > 30)) &&
+          (!n ||
+            `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""} ${u.label ?? ""} ${u.dietNote ?? ""}`
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .includes(n)),
+      )
+      .sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
+  }, [users, q, showInactive, roleF, lunchF, loginF, now]);
+  const filtering = roleF !== "all" || lunchF !== "all" || loginF !== "all" || showInactive || !!q.trim();
 
   const name = (u: { firstName: string; lastName: string }) => `${u.lastName} ${u.firstName}`.trim();
 
@@ -72,6 +95,8 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
     });
   };
 
+  const selectCls = `${inputCls} pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat`;
+
   const lastLogin = (iso: string | null) =>
     iso ? new Intl.DateTimeFormat(localeFor(lang), { dateStyle: "medium", timeZone: "Europe/Chisinau" }).format(new Date(iso)) : t("emp.never");
 
@@ -82,13 +107,53 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
           <input className={`${inputCls} pl-10`} placeholder={t("admin.search")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <label className="flex items-center gap-2 px-1 text-sm text-slate-600">
-          <input type="checkbox" className="size-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          {t("emp.inactive")}
-        </label>
         <button className={btn("primary", "md")} onClick={() => { setError(null); setForm({ id: null, v: empty }); }}>
           <Plus className="size-4" /> {t("emp.add")}
         </button>
+      </div>
+
+      {/* Filters */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-center">
+        <select className={selectCls} value={roleF} onChange={(e) => setRoleF(e.target.value as Role | "all")} aria-label={t("emp.role")}>
+          <option value="all">{t("ef.allRoles")}</option>
+          {(["employee", "accounting", "admin", "caterer"] as Role[]).map((r) => (
+            <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
+          ))}
+        </select>
+        <select className={selectCls} value={lunchF} onChange={(e) => setLunchF(e.target.value as typeof lunchF)} aria-label={t("emp.lunch")}>
+          <option value="all">{t("ef.lunchAll")}</option>
+          <option value="yes">{t("ef.lunchYes")}</option>
+          <option value="no">{t("ef.lunchNo")}</option>
+          <option value="notes">{t("ef.lunchNotes")}</option>
+        </select>
+        <select className={`${selectCls} col-span-2 sm:col-span-1`} value={loginF} onChange={(e) => setLoginF(e.target.value as typeof loginF)} aria-label={t("emp.lastLogin")}>
+          <option value="all">{t("ef.loginAll")}</option>
+          <option value="never">{t("ef.loginNever")}</option>
+          <option value="week">{t("ef.loginWeek")}</option>
+          <option value="month">{t("ef.loginMonth")}</option>
+        </select>
+        <label className="col-span-2 flex items-center gap-2 px-1 text-sm text-slate-600 sm:col-span-1">
+          <input type="checkbox" className="size-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+          {t("emp.inactive")}
+        </label>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
+        <span>{t("admin.showing", { n: list.length, total: users.filter((u) => showInactive || u.active).length })}</span>
+        {filtering && (
+          <button
+            type="button"
+            className="font-medium text-brand hover:underline"
+            onClick={() => {
+              setQ("");
+              setRoleF("all");
+              setLunchF("all");
+              setLoginF("all");
+              setShowInactive(false);
+            }}
+          >
+            {t("ef.clear")}
+          </button>
+        )}
       </div>
 
       <Card className="overflow-hidden">
@@ -118,8 +183,11 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     {u.department && <> · {u.department}</>}
                   </p>
                   {u.dietNote && (
-                    <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-amber-700" title={u.dietNote}>
-                      <TriangleAlert className="size-3 shrink-0" /> <span className="truncate">{u.dietNote}</span>
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900 ring-1 ring-amber-200 ring-inset">
+                      <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-600" />
+                      <span>
+                        <span className="font-semibold">{t("diet.short")}:</span> {u.dietNote}
+                      </span>
                     </p>
                   )}
                 </div>

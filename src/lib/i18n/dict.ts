@@ -439,6 +439,16 @@ const ro = {
   "mtab.options": "Opțiuni",
   "mtab.templates": "Șabloane",
   "admin.filters": "Filtre",
+  "ef.allRoles": "Toate rolurile",
+  "ef.lunchAll": "Prânz: toți",
+  "ef.lunchYes": "Comandă prânz",
+  "ef.lunchNo": "Fără prânz",
+  "ef.lunchNotes": "Cu alergii / note",
+  "ef.loginAll": "Ultima autentificare: oricând",
+  "ef.loginNever": "Nu s-au autentificat niciodată",
+  "ef.loginWeek": "În ultimele 7 zile",
+  "ef.loginMonth": "Acum peste 30 de zile",
+  "ef.clear": "Șterge filtrele",
 } as const;
 
 export type DictKey = keyof typeof ro;
@@ -871,6 +881,16 @@ const ru: Record<DictKey, string> = {
   "mtab.options": "Варианты",
   "mtab.templates": "Шаблоны",
   "admin.filters": "Фильтры",
+  "ef.allRoles": "Все роли",
+  "ef.lunchAll": "Обед: все",
+  "ef.lunchYes": "Заказывают обед",
+  "ef.lunchNo": "Без обеда",
+  "ef.lunchNotes": "С аллергиями / заметками",
+  "ef.loginAll": "Последний вход: любой",
+  "ef.loginNever": "Ни разу не входили",
+  "ef.loginWeek": "За последние 7 дней",
+  "ef.loginMonth": "Более 30 дней назад",
+  "ef.clear": "Сбросить фильтры",
 };
 
 export const DICTS = { ro, ru, en } as const;

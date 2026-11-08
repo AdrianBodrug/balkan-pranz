@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, PencilLine, SlidersHorizontal } from "lucide-react";
+import { Search, X, PencilLine, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
@@ -10,6 +10,24 @@ import { useT } from "@/lib/i18n/client";
 import { setChoiceForUser, setExtraForUser } from "@/app/actions/orders";
 import { OptionDot } from "@/components/meal-visual";
 import { Card, inputCls } from "@/components/ui";
+
+/**
+ * Allergies / diet note under a person's name. In lists it wraps onto at most two lines (full text
+ * on hover); `full` shows all of it (the edit popup).
+ */
+function DietNote({ note, full = false }: { note: string; full?: boolean }) {
+  return (
+    <span
+      title={full ? undefined : note}
+      className={`mt-0.5 inline-flex items-start gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-800 ring-1 ring-amber-200 ring-inset ${
+        full ? "w-full justify-center px-3 py-2.5 text-center text-sm" : "max-w-64 text-[11px] leading-4 font-medium"
+      }`}
+    >
+      <TriangleAlert className={`shrink-0 text-amber-600 ${full ? "mt-0.5 size-4" : "mt-px size-3"}`} />
+      <span className={`whitespace-normal ${full ? "" : "line-clamp-2 break-words"}`}>{note}</span>
+    </span>
+  );
+}
 
 type Row = { id: number; name: string; department: string | null; dietNote?: string | null; cells: Record<string, OrderCell | undefined> };
 type Status = "all" | "complete" | "partial" | "none" | "absent";
@@ -188,12 +206,19 @@ export function AdminWeek({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{t("admin.showing", { n: filtered.length, total: rows.length })}</span>
           <span className="flex flex-wrap items-center gap-3 max-md:hidden">
-            {[...ox.mains.map((o) => o.key), ...ox.extras.map((o) => o.key), ABSENT].map((c) => (
+            {[...ox.mains.map((o) => o.key), ABSENT].map((c) => (
               <span key={c} className="flex items-center gap-1">
                 <span className={`flex h-5 min-w-5 items-center justify-center rounded px-0.5 text-[10px] font-bold ring-1 ring-inset ${optionStyle(ox.byKey.get(c), c).chip}`}>
-                  {ox.byKey.get(c)?.kind === "extra" ? "+" : ""}{optionCode(ox.byKey.get(c), c, lang, t)}
+                  {optionCode(ox.byKey.get(c), c, lang, t)}
                 </span>
                 {label(c)}
+              </span>
+            ))}
+            {/* Extras show as coloured dots inside a day's box. */}
+            {ox.extras.map((o) => (
+              <span key={o.key} className="flex items-center gap-1.5">
+                <span className={`size-2 rounded-full ${optionStyle(o, o.key).dot}`} />
+                {label(o.key)}
               </span>
             ))}
           </span>
@@ -238,14 +263,20 @@ export function AdminWeek({
               const c = r.cells[mDay];
               return (
                 <button key={r.id} type="button" onClick={() => setEdit({ id: r.id, date: mDay })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">
-                    {r.name}
-                    {r.dietNote && <span className="ml-1.5 text-amber-600">⚠</span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-slate-800">{r.name}</span>
+                    {r.dietNote && <DietNote note={r.dietNote} />}
                   </span>
                   {c ? (
                     <span className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset ${optionStyle(ox.byKey.get(c.choice), c.choice).chip}`}>
                       {c.choice === ABSENT ? t("optShort.absent") : label(c.choice)}
-                      {c.extras?.length ? <span className="opacity-70">+{c.extras.length}</span> : null}
+                      {c.extras?.length ? (
+                        <span className="flex items-center gap-0.5">
+                          {c.extras.map((x) => (
+                            <span key={x} className={`size-2 rounded-full ring-1 ring-white ${optionStyle(ox.byKey.get(x), x).dot}`} />
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                   ) : (
                     <span className="shrink-0 text-xs font-medium text-amber-600">{t("notFilled")}</span>
@@ -278,13 +309,9 @@ export function AdminWeek({
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.id} className="group">
-                    <td className="sticky left-0 z-[1] border-b border-slate-100 bg-card px-4 py-2 font-medium whitespace-nowrap text-slate-800 group-hover:bg-slate-50">
-                      {r.name}
-                      {r.dietNote && (
-                        <span className="ml-1.5 cursor-help text-amber-600" title={r.dietNote} aria-label={r.dietNote}>
-                          ⚠
-                        </span>
-                      )}
+                    <td className="sticky left-0 z-[1] border-b border-slate-100 bg-card px-4 py-2 font-medium text-slate-800 group-hover:bg-slate-50">
+                      <span className="block whitespace-nowrap">{r.name}</span>
+                      {r.dietNote && <DietNote note={r.dietNote} />}
                     </td>
                     {days.map((d) => {
                       const c = r.cells[d];
@@ -296,13 +323,23 @@ export function AdminWeek({
                             <button
                               type="button"
                               onClick={() => setEdit({ id: r.id, date: d })}
-                              title={t("admin.editCell")}
+                              title={
+                                c?.extras?.length
+                                  ? `${label(c.choice)} + ${c.extras.map((x) => label(x)).join(" + ")}`
+                                  : t("admin.editCell")
+                              }
                               className={`inline-flex h-8 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold ring-1 ring-inset transition hover:scale-105 ${
                                 c ? optionStyle(ox.byKey.get(c.choice), c.choice).chip : "bg-card text-slate-300 ring-dashed ring-slate-200 hover:text-slate-500"
                               }`}
                             >
                               {c ? optionCode(ox.byKey.get(c.choice), c.choice, lang, t) : "?"}
-                              {c?.extras?.length ? <span className="font-semibold opacity-70">+{c.extras.length}</span> : null}
+                              {c?.extras?.length ? (
+                                <span className="flex items-center gap-0.5">
+                                  {c.extras.map((x) => (
+                                    <span key={x} className={`size-2 rounded-full ring-1 ring-white ${optionStyle(ox.byKey.get(x), x).dot}`} />
+                                  ))}
+                                </span>
+                              ) : null}
                               {c?.byOther && <PencilLine className="size-3 opacity-60" />}
                             </button>
                           )}
@@ -331,7 +368,7 @@ export function AdminWeek({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center" onClick={() => setEdit(null)}>
           <div role="dialog" aria-modal="true" className="pb-safe w-full max-w-sm rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{edit.row.name}</p>
                 <p className="text-sm text-slate-500 first-letter:uppercase">{formatDate(edit.date, lang)}</p>
               </div>
@@ -339,6 +376,11 @@ export function AdminWeek({
                 <X className="size-5" />
               </button>
             </div>
+            {edit.row.dietNote && (
+              <div className="-mt-1 mb-4">
+                <DietNote note={edit.row.dietNote} full />
+              </div>
+            )}
             <div className="space-y-1.5">
               {choiceKeys.map((c) => {
                 const active = edit.row.cells[edit.date]?.choice === c;
