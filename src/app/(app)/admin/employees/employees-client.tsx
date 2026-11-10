@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, FileKey2, KeyRound, LoaderCircle, Lock, Pencil, Plus, Search, TriangleAlert, X } from "lucide-react";
+import { Archive, Check, Copy, FileKey2, KeyRound, LoaderCircle, Lock, Pencil, Plus, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
@@ -9,7 +9,7 @@ import { DEPARTMENTS, departmentId, departmentName } from "@/lib/departments";
 import { formatDietRestrictions } from "@/lib/diet";
 import { makeUsername } from "@/lib/usernames";
 import { canManage, isStaff, manageableRoles } from "@/lib/roles";
-import { createUser, resetPassword, updateUser, type UserInput } from "@/app/actions/users";
+import { createUser, deleteUnusedUser, resetPassword, setUserArchived, updateUser, type UserInput } from "@/app/actions/users";
 import { btn, Card, inputCls, labelCls } from "@/components/ui";
 
 type U = {
@@ -22,6 +22,8 @@ type U = {
   dietRestrictions: string[] | null;
   role: Role;
   active: boolean;
+  archivedAt: string | null;
+  unused: boolean;
   ordersMeals: boolean;
   lastLoginAt: string | null;
 };
@@ -37,11 +39,21 @@ function departmentFilterValue(department: string | null) {
 
 const empty: UserInput = { firstName: "", lastName: "", department: "", dietNote: "", role: "employee", active: true, ordersMeals: true };
 
+const profileActions = {
+  archive: { label: "emp.archiveProfile", confirm: "emp.archiveProfileConfirm" },
+  restore: { label: "emp.restoreProfile", confirm: "emp.restoreProfileConfirm" },
+  delete: { label: "emp.deleteProfile", confirm: "emp.deleteProfileConfirm" },
+} as const;
+
 export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: number; meRole: Role }) {
   const { t } = useT();
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [showInactive, setShowInactive] = useState(false);
+  const [status, setStatus] = useState<"active" | "inactive" | "archived">("active");
+  const [profileAction, setProfileAction] = useState<"archive" | "restore" | "delete" | null>(null);
+  const visibleUsers = useMemo(() => users.filter((u) =>
+    status === "archived" ? !!u.archivedAt : !u.archivedAt && u.active === (status === "active"),
+  ), [status, users]);
   const [roleF, setRoleF] = useState<Role | "all">("all");
   const [lunchF, setLunchF] = useState<"all" | "yes" | "no" | "notes">("all");
   const [departmentF, setDepartmentF] = useState("");
@@ -64,10 +76,9 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
   const list = useMemo(() => {
     const n = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const days = (iso: string | null) => (iso ? (now - new Date(iso).getTime()) / 86_400_000 : Infinity);
-    return users
+    return visibleUsers
       .filter(
         (u) =>
-          (showInactive || u.active) &&
           (roleF === "all" || u.role === roleF) &&
           (!departmentF || departmentFilterValue(u.department) === departmentF) &&
           (lunchF === "all" ||
@@ -86,8 +97,8 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
               .includes(n)),
       )
       .sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
-  }, [users, q, showInactive, roleF, lunchF, departmentF, loginF, now, t]);
-  const filtering = roleF !== "all" || lunchF !== "all" || loginF !== "all" || !!departmentF || showInactive || !!q.trim();
+  }, [visibleUsers, q, roleF, lunchF, departmentF, loginF, now, t]);
+  const filtering = roleF !== "all" || lunchF !== "all" || loginF !== "all" || !!departmentF || status !== "active" || !!q.trim();
 
   const name = (u: { firstName: string; lastName: string }) => `${u.lastName} ${u.firstName}`.trim();
 
@@ -101,6 +112,20 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
       setForm(null);
       router.refresh();
     });
+
+  const confirmProfileAction = () => {
+    if (!editedUser || !profileAction) return;
+    start(async () => {
+      const res = profileAction === "delete"
+        ? await deleteUnusedUser(editedUser.id)
+        : await setUserArchived(editedUser.id, profileAction === "archive");
+      setProfileAction(null);
+      if (!res.ok) return setError(res.error);
+      setForm(null);
+      if (profileAction === "restore") setStatus("inactive");
+      router.refresh();
+    });
+  };
 
   const reset = (u: U) => {
     if (!confirm(t("emp.resetConfirm", { name: name(u) }))) return;
@@ -125,7 +150,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-center">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:items-center">
         <select className={selectCls} value={roleF} onChange={(e) => setRoleF(e.target.value as Role | "all")} aria-label={t("emp.role")}>
           <option value="all">{t("ef.allRoles")}</option>
           {(["employee", "accounting", "admin", "caterer"] as Role[]).map((r) => (
@@ -151,13 +176,14 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
           <option value="week">{t("ef.loginWeek")}</option>
           <option value="month">{t("ef.loginMonth")}</option>
         </select>
-        <label className="col-span-2 flex items-center gap-2 px-1 text-sm text-slate-600 lg:col-span-1">
-          <input type="checkbox" className="size-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          {t("emp.inactive")}
-        </label>
+        <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label={t("emp.status")}>
+          <option value="active">{t("emp.active")}</option>
+          <option value="inactive">{t("emp.inactive")}</option>
+          <option value="archived">{t("emp.archived")}</option>
+        </select>
       </div>
       <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500">
-        <span>{t("admin.showing", { n: list.length, total: users.filter((u) => showInactive || u.active).length })}</span>
+        <span>{t("admin.showing", { n: list.length, total: visibleUsers.length })}</span>
         {filtering && (
           <button
             type="button"
@@ -168,7 +194,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
               setLunchF("all");
               setDepartmentF("");
               setLoginF("all");
-              setShowInactive(false);
+              setStatus("active");
             }}
           >
             {t("ef.clear")}
@@ -250,9 +276,9 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     >
                       <Pencil className="size-4" />
                     </button>
-                    <button className={btn("ghost", "sm", "w-9 px-0")} aria-label={t("emp.resetPassword")} title={t("emp.resetPassword")} onClick={() => reset(u)} disabled={pending}>
+                    {!u.archivedAt && <button className={btn("ghost", "sm", "w-9 px-0")} aria-label={t("emp.resetPassword")} title={t("emp.resetPassword")} onClick={() => reset(u)} disabled={pending}>
                       <KeyRound className="size-4" />
-                    </button>
+                    </button>}
                     </>
                   ) : (
                     <span className="flex h-9 w-[76px] items-center justify-center text-slate-400" title={t("emp.adminOnly")}>
@@ -345,7 +371,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     id="f-role"
                     className={inputCls}
                     value={form.v.role}
-                    disabled={form.id === meId}
+                    disabled={form.id === meId || !!editedUser?.archivedAt}
                     onChange={(e) => setForm({ ...form, v: { ...form.v, role: e.target.value as Role } })}
                   >
                     {(form.id === meId ? [form.v.role] : manageableRoles(meRole)).map((r) => (
@@ -356,9 +382,9 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                 <div className="divide-y divide-slate-200 rounded-xl ring-1 ring-slate-200 ring-inset">
                   <SwitchRow
                     label={t("emp.active")}
-                    hint={t("emp.activeHint")}
+                    hint={t(editedUser?.archivedAt ? "emp.restoreHint" : "emp.activeHint")}
                     checked={form.v.active}
-                    disabled={form.id === meId}
+                    disabled={form.id === meId || !!editedUser?.archivedAt}
                     onChange={(active) => setForm({ ...form, v: { ...form.v, active } })}
                   />
                   {form.v.role !== "caterer" && (
@@ -374,6 +400,22 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                 {form.id !== meId && meRole !== "admin" && <p className="text-xs text-slate-500">{t("emp.rolesLimited")}</p>}
               </div>
 
+              {editedUser && editedUser.id !== meId && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={btn("secondary", "sm")} disabled={pending}
+                    onClick={() => setProfileAction(editedUser.archivedAt ? "restore" : "archive")}>
+                    <Archive className="size-4" />
+                    {t(editedUser.archivedAt ? "emp.restoreProfile" : "emp.archiveProfile")}
+                  </button>
+                  {editedUser.unused && (
+                    <button type="button" className={btn("destructive", "sm")} disabled={pending}
+                      onClick={() => setProfileAction("delete")}>
+                      <Trash2 className="size-4" />
+                      {t("emp.deleteProfile")}
+                    </button>
+                  )}
+                </div>
+              )}
               {error && <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{t(error as DictKey)}</p>}
             </div>
             <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-card px-5 py-3 sm:px-6">
@@ -384,6 +426,26 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {profileAction && editedUser && (
+        <Modal
+          onClose={() => setProfileAction(null)}
+          title={t(profileActions[profileAction].label)}
+          busy={pending}
+        >
+          <div className="space-y-4 px-5 pb-5 sm:px-6">
+            <p className="text-sm text-slate-600">
+              {t(profileActions[profileAction].confirm, { name: name(editedUser) })}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" autoFocus className={btn("secondary", "md")} disabled={pending} onClick={() => setProfileAction(null)}>{t("emp.cancel")}</button>
+              <button type="button" className={btn(profileAction === "delete" ? "destructive" : "primary", "md")} disabled={pending} onClick={confirmProfileAction}>
+                {t(profileActions[profileAction].label)}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 
@@ -472,7 +534,7 @@ function SwitchRow({
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children, busy = false }: { title: string; onClose: () => void; children: React.ReactNode; busy?: boolean }) {
   const { t } = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -488,11 +550,12 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       aria-labelledby={titleId}
       className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-2xl bg-card text-slate-900 shadow-xl ring-1 ring-slate-200 backdrop:bg-ink/50"
       onClose={onClose}
-      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+      onCancel={(e) => { if (busy) e.preventDefault(); }}
+      onClick={(e) => { if (!busy && e.target === e.currentTarget) e.currentTarget.close(); }}
     >
       <div className="mb-4 flex items-center justify-between gap-3 px-5 pt-4 sm:px-6">
         <h2 id={titleId} className="text-lg leading-snug font-bold text-slate-900">{title}</h2>
-        <button type="button" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={() => ref.current?.close()} aria-label={t("close")}>
+        <button type="button" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" disabled={busy} onClick={() => ref.current?.close()} aria-label={t("close")}>
           <X className="size-5" />
         </button>
       </div>

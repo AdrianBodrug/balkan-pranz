@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { createSession, destroySession, getCurrentUser, homeFor } from "@/lib/auth";
 import { normalizeLogin } from "@/lib/usernames";
@@ -38,7 +38,10 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   }
 
   await clearAttempts(key);
-  await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, u.id));
+  const [signedIn] = await db.update(schema.users).set({ lastLoginAt: new Date() })
+    .where(and(eq(schema.users.id, u.id), eq(schema.users.active, true), eq(schema.users.tokenVersion, u.tokenVersion)))
+    .returning({ id: schema.users.id });
+  if (!signedIn) return { error: "login.invalid" };
   await createSession(u.id, u.tokenVersion, u.role);
   redirect(homeFor(u.role));
 }

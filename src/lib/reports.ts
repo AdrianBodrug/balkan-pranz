@@ -16,7 +16,7 @@ export type WeekSummary = Awaited<ReturnType<typeof getWeekSummary>>;
 export async function getWeekSummary(week: string) {
   const days = workDays(week);
   const [people, orders, menu, { options }, allGuests] = await Promise.all([
-    getEaters(),
+    getEaters({ from: days[0], to: days[4] }),
     getOrders(days[0], days[4]),
     getWeekMenu(week),
     getWeekOptions(week),
@@ -307,7 +307,7 @@ export async function getMonthReport(month: string, settings: AppSettings) {
   const days = monthDays(month).filter((d) => weekdayIndex(d) <= 4);
   const weeks = [...new Set(days.map(mondayOf))];
   const [people, orders, optsByWeek, menus, guests] = await Promise.all([
-    getEaters(),
+    getEaters({ from: days[0], to: days[days.length - 1] }),
     getOrders(days[0], days[days.length - 1]),
     getWeekOptionsMap(weeks),
     Promise.all(weeks.map((w) => getWeekMenu(w))),

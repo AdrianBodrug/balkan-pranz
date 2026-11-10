@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, lte, or } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { Choice, Dish, MealOption } from "./db/schema";
 import { workDays } from "./dates";
@@ -66,8 +66,20 @@ export async function getOrders(from: string, to: string, userId?: number) {
   return map;
 }
 
-/** People who order meals (employees + accounting), active only. */
-export async function getEaters() {
+/** Active lunch participants, plus anyone with recorded choices when building a report. */
+export async function getEaters(period?: { from: string; to: string }) {
+  const activeEater = and(
+    eq(schema.users.active, true),
+    eq(schema.users.ordersMeals, true),
+    inArray(schema.users.role, ["employee", "accounting", "admin"]),
+  );
+  const recorded = period && exists(
+    db.select({ id: schema.orders.userId }).from(schema.orders).where(and(
+      eq(schema.orders.userId, schema.users.id),
+      gte(schema.orders.date, period.from),
+      lte(schema.orders.date, period.to),
+    )),
+  );
   return db
     .select({
       id: schema.users.id,
@@ -78,13 +90,7 @@ export async function getEaters() {
       dietRestrictions: schema.users.dietRestrictions,
     })
     .from(schema.users)
-    .where(
-      and(
-        eq(schema.users.active, true),
-        eq(schema.users.ordersMeals, true),
-        inArray(schema.users.role, ["employee", "accounting", "admin"]),
-      ),
-    )
+    .where(or(activeEater, recorded))
     .orderBy(asc(schema.users.lastName), asc(schema.users.firstName))
     .then((rows) => rows.sort((a, b) => collator.compare(fullName(a), fullName(b))));
 }

@@ -47,6 +47,7 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     mustChangePassword: boolean("must_change_password").notNull().default(true),
     active: boolean("active").notNull().default(true),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     /** Allergies or diet notes for the kitchen ("fără nuci", "fără lactoză"). Shown to catering and accounting. */
     dietNote: text("diet_note"),
     dietRestrictions: text("diet_restrictions").array(),
@@ -109,7 +110,7 @@ export const orders = pgTable(
   {
     userId: integer("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "restrict" }),
     date: date("date", { mode: "string" }).notNull(),
     choice: text("choice").$type<Choice>().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -187,7 +188,7 @@ export const orderExtras = pgTable(
   {
     userId: integer("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "restrict" }),
     date: date("date", { mode: "string" }).notNull(),
     optionKey: text("option_key").notNull(),
     /** The chosen type when the extra has types (a key from week_options.variants). */

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, CircleAlert, CloudOff, History, Info, Lock, Repeat, UserX, X } from "lucide-react";
+import { Check, CircleAlert, CloudOff, History, Info, Lock, Maximize, Repeat, UserX, X } from "lucide-react";
 import type { Choice } from "@/lib/db/schema";
 import type { DayMenu, OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
@@ -46,7 +46,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
   const firstEmpty = menu.findIndex((d) => !d.closed && !choices[d.date]);
   const [active, setActive] = useState(firstEmpty >= 0 ? firstEmpty : Math.max(0, menu.findIndex((d) => !d.closed)));
   const [toast, setToast] = useState<Toast>(null);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ id: string; name: string } | null>(null);
+  const photoDialog = useRef<HTMLDialogElement>(null);
   const [, startSave] = useTransition();
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const advanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -257,7 +258,6 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
     }
   }
 
-  const filled = openDays.filter((d) => choices[d.date]).length;
   const day = menu[active];
   const current = choices[day.date];
   const dayMains = ox.mains.filter((o) => isOfferedOn(o, day.date));
@@ -278,6 +278,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
               const c = choices[d.date];
               const isActive = i === active;
               const st = c && !d.closed ? optionStyle(ox.byKey.get(c), c) : null;
+              const choiceName = c && st ? label(c) : "";
               return (
                 <button
                   key={d.date}
@@ -287,30 +288,24 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   className={`relative flex flex-col items-center rounded-xl px-1 py-2 transition-all ${
                     isActive
                       ? // Selected day: the strong colour of its meal (or brand blue when nothing is chosen yet).
-                        `${st ? st.solid : "bg-brand"} text-white shadow-md shadow-black/10`
+                        `${st ? `${st.solid} ${st.pale} text-(color:--meal-pale)` : "bg-brand text-white"} shadow-md shadow-black/10`
                       : st
                         ? // Tinted with the colour of the meal chosen that day (e.g. Dietă → turquoise).
                           `${st.chip} ring-1 ring-inset hover:ring-2`
                         : "bg-card text-slate-700 ring-1 ring-slate-200 hover:ring-brand-300"
                   }`}
                 >
-                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? "text-white/80" : st ? "opacity-70" : "text-slate-400"}`}>
+                  <span className={`text-[11px] font-semibold uppercase tracking-wide ${isActive ? (st ? "" : "text-white/80") : st ? "opacity-70" : "text-slate-400"}`}>
                     {formatDate(d.date, lang, { weekday: "short" }).replace(".", "")}
                   </span>
                   <span className="text-lg leading-tight font-bold">{formatDate(d.date, lang, { day: "numeric" })}</span>
                   <span className="mt-1 flex h-4 items-center">
                     {d.closed ? (
                       <span className={`text-[10px] ${isActive ? "text-white/80" : "text-slate-400"}`}>—</span>
-                    ) : c ? (
-                      <span
-                        className={`flex size-4 items-center justify-center rounded-full ${
-                          isActive
-                            ? // Pale circle with a check in the meal colour; plain white on dark mode.
-                              `${st!.tick} dark:bg-white/25 dark:text-white`
-                            : `${optionStyle(ox.byKey.get(c), c).dot} text-white`
-                        }`}
-                      >
-                        <Check className="size-3" strokeWidth={3} />
+                    ) : st && choiceName ? (
+                      <span className={`flex h-4 min-w-4 items-center justify-center rounded px-0.5 text-xs leading-none font-bold ${isActive ? `bg-(--meal-pale) ${st.tick}` : st.badge}`}>
+                        <span aria-hidden="true">{Array.from(choiceName.trim())[0]?.toLocaleUpperCase(lang)}</span>
+                        <span className="sr-only">{choiceName}</span>
                       </span>
                     ) : (
                       <span className={`size-2 rounded-full ${isActive ? "bg-white/50" : "bg-slate-200"}`} />
@@ -334,7 +329,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
 
         {/* Day panel */}
         <section id="day-panel" className="scroll-mt-48 lg:scroll-mt-24" aria-live="polite">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
+          <div className="mb-2 flex items-baseline justify-between gap-2 sm:mb-3">
             <h2 className="text-lg font-bold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</h2>
             {open && current && !day.closed && (
               <button type="button" className="text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => save([{ date: day.date, choice: null }])}>
@@ -365,72 +360,79 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   <span>{t("order.menuPending")}</span>
                 </div>
               )}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
                 {dayMains.map(({ key: opt }) => {
                   const meal = day.meals[opt];
+                  const imageId = meal?.imageId;
                   const selected = current === opt;
                   const note = meal ? pick(lang, meal.noteRo, meal.noteRu) : "";
                   return (
-                    <div
-                      key={opt}
-                      role="radio"
-                      aria-checked={selected}
-                      aria-disabled={!open}
-                      tabIndex={open ? 0 : -1}
-                      onClick={() => choose(active, opt)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          choose(active, opt);
-                        }
-                      }}
-                      className={`group relative flex overflow-hidden rounded-2xl text-left transition-all sm:flex-col ${
-                        selected
-                          ? // Same colours as the day tiles: the meal's light tint, outlined in its strong colour.
-                            `${optionStyle(ox.byKey.get(opt), opt).chip} ring-2 ${optionStyle(ox.byKey.get(opt), opt).ring} shadow-lg shadow-black/5`
-                          : `bg-card ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-slate-300 hover:shadow-md" : "opacity-60"}`
-                      }`}
-                    >
-                      <div className="relative w-28 shrink-0 sm:w-full">
-                        <MealVisual option={opt} opt={ox.byKey.get(opt)} imageId={meal?.imageId} className="h-full min-h-28 w-full sm:h-36" />
-                        {meal?.imageId && (
-                          <button
-                            type="button"
-                            className="absolute inset-0"
-                            aria-label="Zoom"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setZoom(meal.imageId);
-                            }}
-                          />
-                        )}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
-                        <div className="flex items-center gap-2 pr-7">
-                          <OptionDot option={opt} opt={ox.byKey.get(opt)} />
-                          <h3 className="font-semibold text-slate-900">{label(opt)}</h3>
-                        </div>
-                        {meal && meal.dishes.length > 0 ? (
-                          <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                            {meal.dishes.map((d, i) => (
-                              <li key={i} className="flex gap-2">
-                                <span className="mt-2 size-1 shrink-0 rounded-full bg-slate-300" />
-                                <span>{pick(lang, d.ro, d.ru)}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : isBuiltin(opt) ? (
-                          <p className="mt-1.5 text-sm text-slate-500">{t(`optDesc.${opt}` as DictKey)}</p>
-                        ) : null}
-                        {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
-                      </div>
-                      <span
-                        className={`absolute top-3 right-3 flex size-6 items-center justify-center rounded-full transition-all ${
-                          selected ? `${optionStyle(ox.byKey.get(opt), opt).solid} text-white` : "bg-card/90 ring-1 ring-slate-300"
+                    <div key={opt} className="relative">
+                      <div
+                        role="radio"
+                        aria-checked={selected}
+                        aria-disabled={!open}
+                        tabIndex={open ? 0 : -1}
+                        onClick={() => choose(active, opt)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            choose(active, opt);
+                          }
+                        }}
+                        className={`group relative flex h-full overflow-hidden rounded-xl text-left transition-all sm:flex-col sm:rounded-2xl ${
+                          selected
+                            ? // Same colours as the day tiles: the meal's light tint, outlined in its strong colour.
+                              `${optionStyle(ox.byKey.get(opt), opt).chip} ring-2 ${optionStyle(ox.byKey.get(opt), opt).ring} shadow-lg shadow-black/5`
+                            : `bg-card ring-1 ring-slate-200 ${open ? "cursor-pointer hover:ring-slate-300 hover:shadow-md" : "opacity-60"}`
                         }`}
                       >
-                        {selected && <Check className="size-4" strokeWidth={3} />}
-                      </span>
+                        <div className="relative min-h-20 w-20 shrink-0 min-[400px]:w-24 sm:min-h-0 sm:w-full">
+                          <MealVisual option={opt} opt={ox.byKey.get(opt)} imageId={meal?.imageId} className="absolute inset-0 h-full w-full sm:static sm:h-36" />
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col px-2.5 py-1.5 sm:p-4">
+                          <div className="flex items-center gap-1.5 pr-6 sm:gap-2 sm:pr-7">
+                            <OptionDot option={opt} opt={ox.byKey.get(opt)} />
+                            <h3 className="font-semibold leading-5 text-slate-900 sm:leading-normal">{label(opt)}</h3>
+                          </div>
+                          {meal && meal.dishes.length > 0 ? (
+                            <ul className="mt-1 text-sm leading-4 text-slate-700 sm:mt-2 sm:space-y-1 sm:leading-5">
+                              {meal.dishes.map((d, i) => (
+                                <li key={i} className="flex gap-1.5 sm:gap-2">
+                                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-slate-300 sm:mt-2" />
+                                  <span className="min-w-0 wrap-break-word">{pick(lang, d.ro, d.ru)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : isBuiltin(opt) ? (
+                            <p className="mt-1.5 text-sm text-slate-500">{t(`optDesc.${opt}` as DictKey)}</p>
+                          ) : null}
+                          {note && <p className="mt-1 text-xs text-slate-500 sm:mt-2">{note}</p>}
+                        </div>
+                        <span
+                          className={`absolute top-2 right-2 flex size-5 items-center justify-center rounded-full transition-all sm:top-3 sm:right-3 sm:size-6 ${
+                            selected ? `${optionStyle(ox.byKey.get(opt), opt).solid} text-white` : "bg-card/90 ring-1 ring-slate-300"
+                          }`}
+                        >
+                          {selected && <Check className="size-4" strokeWidth={3} />}
+                        </span>
+                      </div>
+                      {imageId && (
+                        <button
+                          type="button"
+                          className="absolute inset-y-0 left-0 flex w-20 cursor-zoom-in items-start p-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white min-[400px]:w-24 sm:bottom-auto sm:h-36 sm:w-full sm:p-2"
+                          aria-label={t("order.enlargePhoto", { name: label(opt) })}
+                          aria-haspopup="dialog"
+                          onClick={() => {
+                            setPhoto({ id: imageId, name: label(opt) });
+                            photoDialog.current?.showModal();
+                          }}
+                        >
+                          <span className="rounded-md bg-black/65 p-1 text-white">
+                            <Maximize className="size-4" aria-hidden="true" />
+                          </span>
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -442,16 +444,16 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                 disabled={!open}
                 onClick={() => choose(active, "absent")}
                 aria-pressed={current === "absent"}
-                className={`mt-3 flex w-full items-center gap-3 rounded-2xl bg-card p-4 text-left transition-all ${
+                className={`mt-2 flex w-full items-center gap-2.5 rounded-xl bg-card px-3 py-2 text-left transition-all sm:mt-3 sm:gap-3 sm:rounded-2xl sm:p-4 ${
                   current === "absent" ? "ring-2 ring-slate-500" : `ring-1 ring-slate-200 ${open ? "hover:ring-slate-400" : "opacity-60"}`
                 }`}
               >
-                <span className={`flex size-10 items-center justify-center rounded-full ${current === "absent" ? "bg-slate-600 text-slate-50" : "bg-slate-100 text-slate-500"}`}>
+                <span className={`flex size-8 shrink-0 items-center justify-center rounded-full sm:size-10 ${current === "absent" ? "bg-slate-600 text-slate-50" : "bg-slate-100 text-slate-500"}`}>
                   <UserX className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-slate-900">{t("opt.absent")}</span>
-                  <span className="block text-sm text-slate-500">{t("optDesc.absent")}</span>
+                  <span className="block font-semibold leading-5 text-slate-900 sm:leading-normal">{t("opt.absent")}</span>
+                  <span className="block text-sm leading-4 text-slate-500 sm:leading-5">{t("optDesc.absent")}</span>
                 </span>
                 {current === "absent" && <Check className="size-5 text-slate-700" strokeWidth={3} />}
               </button>
@@ -545,19 +547,12 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
         </section>
       </div>
 
-      {/* Summary */}
+      {/* Day navigation and weekly actions */}
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
         {weekNav && <div className="hidden lg:block">{weekNav}</div>}
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900">{t("order.summary")}</h2>
-            <span className="text-sm text-slate-500">{t("order.progress", { n: filled, total: openDays.length })}</span>
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${openDays.length ? (filled / openDays.length) * 100 : 0}%` }} />
-          </div>
+        <Card className={open ? "p-4" : "hidden p-4 lg:block"}>
           {/* Wide screens only: the days, also used to switch day (phones use the tabs at the top instead). */}
-          <ul className="-mx-1.5 mt-3 hidden space-y-1 lg:block">
+          <ul className="-mx-1.5 hidden space-y-1 lg:block">
             {menu.map((d, i) => {
               const c = choices[d.date];
               const isActive = i === active;
@@ -596,8 +591,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
             })}
           </ul>
           {open && (
-            <div className="mt-4 space-y-2 lg:mt-3 lg:border-t lg:border-slate-100 lg:pt-3">
-              <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{t("order.allWeek")}</p>
+            <div className="space-y-2 lg:mt-3 lg:border-t lg:border-slate-100 lg:pt-3">
               {canRepeat && (
                 <button type="button" className={btn("secondary", "sm", "w-full justify-start")} disabled={offline} onClick={repeat}>
                   <History className="size-4" /> {t("order.repeatLastWeek")}
@@ -639,15 +633,26 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
         )}
       </div>
 
-      {zoom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/85 p-4" onClick={() => setZoom(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/images/${zoom}`} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
-          <button className="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-card/90" aria-label={t("close")}>
-            <X className="size-5" />
-          </button>
-        </div>
-      )}
+      <dialog
+        ref={photoDialog}
+        aria-label={photo ? t("order.enlargePhoto", { name: photo.name }) : undefined}
+        onClose={() => setPhoto(null)}
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-black p-0 text-white open:grid open:place-items-center"
+      >
+        {photo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/images/${photo.id}`} alt={photo.name} className="max-h-full max-w-full object-contain" />
+        )}
+        <button
+          type="button"
+          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] grid size-11 place-items-center rounded-full bg-black/75 text-white ring-1 ring-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          onClick={() => photoDialog.current?.close()}
+          aria-label={t("close")}
+        >
+          <X className="size-6" aria-hidden="true" />
+        </button>
+      </dialog>
     </div>
   );
 }

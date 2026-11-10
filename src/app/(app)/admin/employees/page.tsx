@@ -1,7 +1,8 @@
-import { asc } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { STAFF_ROLES } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
+import { unusedProfile } from "@/lib/user-lifecycle";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui";
 import { EmployeesClient } from "./employees-client";
@@ -25,6 +26,8 @@ export default async function EmployeesPage() {
       dietRestrictions: schema.users.dietRestrictions,
       role: schema.users.role,
       active: schema.users.active,
+      archivedAt: schema.users.archivedAt,
+      unused: sql<boolean>`(${unusedProfile()})`,
       ordersMeals: schema.users.ordersMeals,
       lastLoginAt: schema.users.lastLoginAt,
     })
@@ -36,7 +39,7 @@ export default async function EmployeesPage() {
       <EmployeesClient
         meId={me.id}
         meRole={me.role}
-        users={users.map((u) => ({ ...u, lastLoginAt: u.lastLoginAt?.toISOString() ?? null }))}
+        users={users.map((u) => ({ ...u, archivedAt: u.archivedAt?.toISOString() ?? null, lastLoginAt: u.lastLoginAt?.toISOString() ?? null }))}
       />
     </div>
   );
