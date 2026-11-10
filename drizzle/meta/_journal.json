@@ -64,6 +64,27 @@
       "when": 1794091020156,
       "tag": "0008_extra_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794303706395,
+      "tag": "0009_option_weekdays",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794305616596,
+      "tag": "0010_meal_option_accent",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794306524531,
+      "tag": "0011_dietary_restrictions",
+      "breakpoints": true
     }
   ]
 }

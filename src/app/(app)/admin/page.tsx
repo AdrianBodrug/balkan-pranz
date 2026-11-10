@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { STAFF_ROLES } from "@/lib/roles";
+import { formatDietRestrictions } from "@/lib/diet";
 import { getT } from "@/lib/i18n/server";
 import { addDays, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
 import { getWeekStatus } from "@/lib/settings";
@@ -40,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
-      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows} options={s.options} guestMeals={s.guests.reduce((a, g) => a + g.quantity, 0)} counts={s.counts}>
+      <AdminWeek key={week} days={s.days} closed={s.closed} rows={s.rows.map((row) => ({ ...row, dietNote: formatDietRestrictions(row.dietRestrictions, row.dietNote, t) }))} options={s.options} guestMeals={s.guests.reduce((a, g) => a + g.quantity, 0)} counts={s.counts}>
         {/* Too wide for a phone; the phone day view below shows the day's counts instead. */}
         <section className="max-md:hidden">
           <h2 className="mb-2 font-semibold text-slate-900">{t("admin.perDay")}</h2>

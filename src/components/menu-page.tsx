@@ -7,11 +7,8 @@ import { getWeekOptions } from "@/lib/week-options";
 import { PageHeader } from "./ui";
 import { WeekNav } from "./week-nav";
 import { MenuEditor } from "./menu-editor";
-import { WeekOptionsPanel } from "./week-options-panel";
 import { TemplatesPanel } from "./templates-panel";
 import { MenuTabs } from "./menu-tabs";
-import { DefaultExtrasPanel } from "./default-extras-panel";
-import { getDefaultExtras } from "@/lib/default-extras";
 
 /** Shared by /admin/menu (accounting) and /catering/menu (caterer). */
 export async function MenuPage({ base, weekParam }: { base: string; weekParam?: string }) {
@@ -19,12 +16,11 @@ export async function MenuPage({ base, weekParam }: { base: string; weekParam?: 
   const week = weekParam && isMonday(weekParam) ? weekParam : addDays(mondayOf(todayLocal()), 7);
   // The coming weeks a template can be applied to, and which of them already have a menu.
   const upcomingWeeks = Array.from({ length: 8 }, (_, i) => addDays(mondayOf(todayLocal()), 7 * (i + 1)));
-  const [menu, current, previous, templates, defaultExtras, upcomingMeals] = await Promise.all([
+  const [menu, current, previous, templates, upcomingMeals] = await Promise.all([
     getWeekMenu(week),
     getWeekOptions(week),
     getWeekOptions(addDays(week, -7)),
     db.select().from(schema.menuTemplates).orderBy(desc(schema.menuTemplates.createdAt)),
-    getDefaultExtras(),
     db
       .select({ date: schema.meals.date })
       .from(schema.meals)
@@ -34,23 +30,17 @@ export async function MenuPage({ base, weekParam }: { base: string; weekParam?: 
   const hasMenu = menu.some((d) => Object.keys(d.meals).length > 0);
   return (
     <div>
-      <PageHeader title={t("menu.title")} subtitle={t("menu.hint")} actions={<WeekNav week={week} base={base} lang={lang} t={t} />} />
+      <PageHeader
+        title={t("menu.title")}
+        subtitle={t("menu.hint")}
+        actionsClassName="max-sm:block max-sm:w-full"
+        actions={<WeekNav week={week} base={base} lang={lang} t={t} />}
+      />
       <MenuTabs
         key={`tabs-${week}`}
-        days={<MenuEditor key={week} menu={menu} options={current.options} />}
-        options={
-          <>
-            <WeekOptionsPanel
-              key={`opts-${week}`}
-              week={week}
-              options={current.options}
-              customized={current.customized}
-              canCopyPrev={previous.customized}
-              defaultExtras={defaultExtras}
-            />
-            <DefaultExtrasPanel extras={defaultExtras} />
-          </>
-        }
+        week={week}
+        customized={current.customized}
+        days={<MenuEditor weekStart={week} menu={menu} options={current.options} customized={current.customized} canCopyPrev={previous.customized} />}
         templates={
           <TemplatesPanel
             key={`tpl-${week}`}

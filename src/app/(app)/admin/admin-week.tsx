@@ -5,7 +5,7 @@ import { Search, X, PencilLine, SlidersHorizontal, TriangleAlert } from "lucide-
 import type { Choice } from "@/lib/db/schema";
 import type { OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { ABSENT, indexOptions, optionCode, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
+import { ABSENT, indexOptions, isOfferedOn, optionCode, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { setChoiceForUser, setExtraForUser } from "@/app/actions/orders";
 import { OptionDot } from "@/components/meal-visual";
@@ -52,7 +52,6 @@ export function AdminWeek({
 }) {
   const { t, lang } = useT();
   const ox = indexOptions(options);
-  const choiceKeys = [...ox.mains.map((o) => o.key), ABSENT];
   const label = (k: string) => optionName(ox.byKey.get(k), k, lang, t);
   const router = useRouter();
   const [rows, setRows] = useState(initialRows);
@@ -69,6 +68,7 @@ export function AdminWeek({
   const [showFilters, setShowFilters] = useState(false);
   const [editKey, setEdit] = useState<{ id: number; date: string } | null>(null);
   const edit = editKey ? { row: rows.find((r) => r.id === editKey.id)!, date: editKey.date } : null;
+  const editExtras = edit ? ox.extras.filter((o) => isOfferedOn(o, edit.date)) : [];
   const [, start] = useTransition();
   const openDays = days.filter((d) => !closed[d]);
 
@@ -115,7 +115,7 @@ export function AdminWeek({
     const before = rows;
     const keepExtras = choice && choice !== ABSENT ? (row.cells[date]?.extras ?? []) : [];
     setRows(rows.map((r) => (r.id === row.id ? { ...r, cells: { ...r.cells, [date]: choice ? { choice, byOther: true, extras: keepExtras } : undefined } } : r)));
-    if (!ox.extras.length || !choice || choice === ABSENT) setEdit(null);
+    if (!editExtras.length || !choice || choice === ABSENT) setEdit(null);
     start(async () => {
       const res = await setChoiceForUser(row.id, [{ date, choice }]);
       if (!res.ok) setRows(before);
@@ -184,7 +184,7 @@ export function AdminWeek({
           </div>
           <select className={`${selectCls} ${showFilters ? "" : "max-md:hidden"}`} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
             <option value="">{t("admin.allOptions")}</option>
-            {[...choiceKeys, ...ox.extras.map((o) => o.key)].map((c) => (
+            {[...ox.mains.map((o) => o.key), ABSENT, ...ox.extras.map((o) => o.key)].map((c) => (
               <option key={c} value={c}>{label(c)}{ox.byKey.get(c)?.kind === "extra" ? " (+)" : ""}</option>
             ))}
           </select>
@@ -248,7 +248,7 @@ export function AdminWeek({
           </div>
           {counts?.[mDay] && (
             <div className="mb-2 flex flex-wrap gap-1.5">
-              {ox.mains.map((o) => (
+              {ox.mains.filter((o) => isOfferedOn(o, mDay)).map((o) => (
                 <span key={o.key} className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset ${optionStyle(o, o.key).chip}`}>
                   {label(o.key)} <span className="tabular-nums">{counts[mDay][o.key] ?? 0}</span>
                 </span>
@@ -382,7 +382,7 @@ export function AdminWeek({
               </div>
             )}
             <div className="space-y-1.5">
-              {choiceKeys.map((c) => {
+              {[...ox.mains.filter((o) => isOfferedOn(o, edit.date)).map((o) => o.key), ABSENT].map((c) => {
                 const active = edit.row.cells[edit.date]?.choice === c;
                 return (
                   <button
@@ -395,10 +395,10 @@ export function AdminWeek({
                   </button>
                 );
               })}
-              {ox.extras.length > 0 && (
+              {editExtras.length > 0 && (
                 <div className="mt-3 border-t border-slate-200 pt-3">
                   <p className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{t("order.extras")}</p>
-                  {ox.extras.map((o) => {
+                  {editExtras.map((o) => {
                     const cell = edit.row.cells[edit.date];
                     const can = !!cell && cell.choice !== ABSENT;
                     const on = !!cell?.extras?.includes(o.key);

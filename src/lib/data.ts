@@ -75,6 +75,7 @@ export async function getEaters() {
       lastName: schema.users.lastName,
       department: schema.users.department,
       dietNote: schema.users.dietNote,
+      dietRestrictions: schema.users.dietRestrictions,
     })
     .from(schema.users)
     .where(

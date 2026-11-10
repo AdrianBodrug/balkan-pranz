@@ -7,7 +7,7 @@ import type { TemplateData } from "@/lib/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { addDays, isMonday, weekdayIndex, workDays } from "@/lib/dates";
-import { isBuiltin } from "@/lib/meals";
+import { isBuiltin, isOfferedOn } from "@/lib/meals";
 import { ensureCustomized, getWeekOptions } from "@/lib/week-options";
 import { optionUsage, purgeOptions } from "@/lib/option-data";
 import { logActivity } from "@/lib/activity";
@@ -46,11 +46,14 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
     getWeekOptions(weekStart),
     db.select().from(schema.meals).where(and(gte(schema.meals.date, days[0]), lte(schema.meals.date, days[4]))),
   ]);
-  const offered = new Set(options.map((o) => o.key));
-  const kept = meals.filter((m) => offered.has(m.option) && (m.dishes.length > 0 || m.noteRo || m.noteRu || m.imageId));
+  const offered = new Map(options.map((o) => [o.key, o]));
+  const kept = meals.filter((m) => {
+    const option = offered.get(m.option);
+    return option && isOfferedOn(option, m.date) && (m.dishes.length > 0 || m.noteRo || m.noteRu || m.imageId);
+  });
   if (!kept.length) return { ok: false, error: "empty" };
   const data: TemplateData = {
-    options: customized ? options.map(({ key, kind, nameRo, nameRu, nameEn, price, variants }) => ({ key, kind, nameRo, nameRu, nameEn, price, variants: variants ?? null })) : null,
+    options: customized ? options.map(({ key, kind, nameRo, nameRu, nameEn, price, variants, weekdays, accent }) => ({ key, kind, nameRo, nameRu, nameEn, price, variants: variants ?? null, weekdays: weekdays ?? null, accent: accent ?? null })) : null,
     meals: [],
   };
   for (const m of kept)
@@ -88,29 +91,35 @@ async function applyToWeek(data: TemplateData, weekStart: string): Promise<numbe
     const [{ pos }] = await db.select({ pos: max(schema.weekOptions.position) }).from(schema.weekOptions).where(eq(schema.weekOptions.weekStart, weekStart));
     let next = (pos ?? 0) + 1;
     for (const o of data.options) {
-      const names = { nameRo: o.nameRo, nameRu: o.nameRu, nameEn: o.nameEn, price: o.price, variants: o.kind === "extra" ? (o.variants ?? null) : null };
-      if (cur.some((c) => c.key === o.key))
-        await db.update(schema.weekOptions).set(names).where(and(eq(schema.weekOptions.weekStart, weekStart), eq(schema.weekOptions.key, o.key)));
-      else await db.insert(schema.weekOptions).values({ weekStart, key: o.key, kind: o.kind, ...names, position: next++ });
+      const names = { nameRo: o.nameRo, nameRu: o.nameRu, nameEn: o.nameEn, price: o.price, accent: o.accent ?? null, variants: o.kind === "extra" ? (o.variants ?? null) : null };
+      const existing = cur.find((c) => c.key === o.key);
+      if (existing) {
+        // Applying a template may expand availability. Keep days already offered by the target week.
+        const weekdays = existing.weekdays && o.weekdays ? [...new Set([...existing.weekdays, ...o.weekdays])] : null;
+        await db.update(schema.weekOptions).set({ ...names, weekdays }).where(and(eq(schema.weekOptions.weekStart, weekStart), eq(schema.weekOptions.key, o.key)));
+      } else {
+        await db.insert(schema.weekOptions).values({ weekStart, key: o.key, kind: o.kind, ...names, weekdays: o.weekdays ?? null, position: next++ });
+      }
     }
     const unwanted = cur.filter((c) => isBuiltin(c.key) && !data.options!.some((o) => o.key === c.key)).map((c) => c.key);
     const unused: string[] = [];
     for (const k of unwanted) if ((await optionUsage(weekStart, k)) === 0) unused.push(k);
     // Never leave a week without a main course.
     const mainsLeft = (await getWeekOptions(weekStart)).options.filter((o) => o.kind === "main" && !unused.includes(o.key));
-    if (unused.length && mainsLeft.length) {
+    if (unused.length && workDays(weekStart).every((date) => mainsLeft.some((o) => isOfferedOn(o, date)))) {
       await purgeOptions(weekStart, unused);
       await db.delete(schema.weekOptions).where(and(eq(schema.weekOptions.weekStart, weekStart), inArray(schema.weekOptions.key, unused)));
     }
   }
 
   const days = workDays(weekStart);
-  const offered = new Set((await getWeekOptions(weekStart)).options.map((o) => o.key));
+  const offered = new Map((await getWeekOptions(weekStart)).options.map((o) => [o.key, o]));
   const closed = new Set((await db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, days))).map((c) => c.date));
   let written = 0;
   for (const m of data.meals) {
     const date = addDays(weekStart, m.weekday);
-    if (m.weekday > 4 || closed.has(date) || !offered.has(m.option)) continue;
+    const option = offered.get(m.option);
+    if (m.weekday > 4 || closed.has(date) || !option || !isOfferedOn(option, date)) continue;
     const [old] = await db.select().from(schema.meals).where(and(eq(schema.meals.date, date), eq(schema.meals.option, m.option)));
     const imageId = await copyImage(m.imageId);
     const values = { dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, imageId, updatedAt: new Date() };

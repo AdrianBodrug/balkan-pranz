@@ -46,20 +46,20 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 - Sessions last 90 days for employee/caterer and 1 day for accounting/admin (checked server-side via `iat`).
 - Login limits are counted per (network IP, username). There are 5 tries per round with escalating locks: 30s→1m→2m→5m→10m→15m→30m (standard); 1m→2m→5m→10m→15m→doubling, capped at 24h (staff). A successful login or 24h quiet resets the count.
 
-## 5. Data model (Drizzle, `src/lib/db/schema.ts`; migrations in `drizzle/0000…0008`)
+## 5. Data model (Drizzle, `src/lib/db/schema.ts`; migrations in `drizzle/0000…0009`)
 
-- **users**: username (`firstname.lastname`, no diacritics), names, role, department, `label` (free text, e.g. job title), `dietNote` (allergies/diet line), passwordHash, mustChangePassword, active, ordersMeals, tokenVersion, lastLoginAt…
+- **users**: username (`firstname.lastname`, no diacritics), names, role, department (a picker for current assignments, legacy text retained), `label` (legacy storage), `dietNote` (allergies/diet line), passwordHash, mustChangePassword, active, ordersMeals, tokenVersion, lastLoginAt…
 - **meals**: one row per date × option. Holds `dishes` (jsonb `{ro,ru}[]`), noteRo/noteRu and imageId. Unique on (date, option).
 - **images**: `bytea`, served by `/api/images/[id]` (immutable, nosniff, sandbox CSP). Uploads are re-encoded by sharp (JPEG, metadata stripped, max 1600px).
 - **orders**: (userId, date) → `choice` (an option key or `absent`), `updatedBy`. A missing row means nothing chosen, which counts as absent.
 - **order_extras**: (userId, date, optionKey) and `variant` (chosen type, e.g. bread `white`).
-- **week_options**: per week, the option list. Fields: key, kind (`main`/`extra`), names RO/RU/EN, position, price, `variants` jsonb (types for extras). **No rows means the week uses the defaults** (see §7).
+- **week_options**: per week, the option list. Fields: key, kind (`main`/`extra`), names RO/RU/EN, position, price, `variants` jsonb (types for extras), and `weekdays` (Monday = 0, null = all weekdays). **No rows means the week uses the defaults** (see §7).
 - **weeks**: per-week deadline override.
 - **closed_days**: days without lunch (holidays, company days off).
 - **guest_meals**: date, name, choice, quantity, note (visitors/trainees).
 - **menu_templates**: name and `data` jsonb `{ options | null, meals[] }`. Images are copied, never shared.
 - **push_subscriptions**: endpoint, userId, keys, lang.
-- **settings**: key/value jsonb. Holds the deadline, prices, `orderEmailTo`/`orderEmailLang`, `defaultExtras`, `holidaysSeeded`, and `sent:reminder:<week>` / `sent:orders:<week>` markers.
+- **settings**: key/value jsonb. Holds the deadline, prices, `orderEmailTo`/`orderEmailLang`, `holidaysSeeded`, and `sent:reminder:<week>` / `sent:orders:<week>` markers.
 - **activity_log**: who/what/when, kept 1 year.
 - **login_attempts**: lockout counters.
 
@@ -90,13 +90,12 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
   - The desktop grid shows people × days, with option letters and coloured dots for extras. The legend matches.
   - On phones: one day at a time, day totals as chips, filters folded behind **Filtre**.
   - The diet note appears as an amber tag under the name (2 lines, full on hover). The edit popup shows it in full and allows changing choice, extras and bread type, even after the deadline.
-- **Meniu**: three tabs.
-  - **Meniul pe zile**: dishes RO/RU, description, photo, **Copiază în alte zile**.
-  - **Opțiuni**: the week's options (rename/remove/add main or extra, prices, types). Shortcuts **Adaugă înapoi** (removed standard option) and **Adaugă extra** (missing default extras). Also the **Extra pentru fiecare săptămână** list.
+- **Meniu**: two tabs.
+  - **Meniul pe zile**: dishes RO/RU, description, photo and **Copiază în alte zile**. **Adaugă** in a day’s header adds a main course or bread for that day. The popup links to weekly option management for edits, prices, and restores.
   - **Șabloane**: (1) save this week as a template; (2) apply a template to any of the next 8 weeks, with a confirm before replacing filled weeks.
 - **Angajați:**
   - Search, plus filters for role, lunch (incl. "with allergies / notes"), last sign-in, and inactive. Shows a count and "Șterge filtrele". Diet notes appear in an amber box.
-  - Add/edit people (name, department, label, note, role, active, orders lunch). The key icon resets a password, shown once.
+  - Add/edit people (name, department, note, role, active, orders lunch). The key icon resets a password, shown once.
   - Onboarding sheet: Excel with new passwords for everyone who never signed in.
 - **Rapoarte**: monthly lunches/absences/cost per person, with guests as one row; Excel export. On phones it's a list.
 - **Setări:** default deadline, per-week deadline, days without lunch (Moldovan holidays added automatically), orders email (addresses, language, **Trimite acum**), **Notificări → Trimite test** (sends the real reminder or a thank-you), and prices.
@@ -106,7 +105,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 
 - **Comenzi:**
   - Provisional vs final marker, totals per day (desktop only), and an allergies & notes summary.
-  - **Lista nominală**: one day at a time, a column per option with count and names (notes ⚠, bread grouped by type, guests in italics). **Printează ziua** prints only that list. Excel download.
+  - **Lista nominală**: one day at a time, grouped by department with counts and names per option. Staff can filter and print one packing group. Bread stays grouped by type, notes remain flagged, and guests form a separate group. The weekly Excel has a department column.
 - **Meniu**: same as staff.
 - **Orders email** arrives after the deadline (totals table, guests, notes, and the Excel attachment).
 
@@ -119,8 +118,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 
 ## 7. Domain rules and pitfalls (read before changing things)
 
-- **Default week options:** a week with no `week_options` rows shows the 4 standard mains (`standard`, `obisnuit`, `dieta`, `post`). From the **current week on**, it also shows the **default extras** from settings (starter: bread with types, coffee). Past default weeks show only the 4 mains.
-  - The first time anyone orders an extra, writes an extra's menu or edits options for a week, `ensureCustomized()` **snapshots** the current list into rows, so that week never changes later. Keep this when adding features that touch extras.
+- **Default week options:** a week with no `week_options` rows shows the four standard mains (`standard`, `obisnuit`, `dieta`, `post`). Adding or editing an option snapshots the defaults with `ensureCustomized()`. Existing saved options and extras with no weekday restriction still apply throughout their week. New mains and bread use `isOfferedOn` to enforce the days selected in the menu editor.
 - **Removing an option** purges its orders, the affected people's extras, guest meals, menu rows and images for that week (`src/lib/option-data.ts`), after a confirm showing the usage count. A week can't have zero main options.
 - **Extras with types:** a known type key is stored, else the first type. Removing a type sets existing choices' `variant` to null.
 - **Holidays** (`src/lib/holidays.ts`, Orthodox Easter computed) are inserted once per year (current and next), **future dates only**. A holiday removed by accounting stays removed.
@@ -144,13 +142,13 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 - `src/app/(app)/account/` — Cont page (profile, diet note, password section, logout confirm).
 - `src/app/(app)/admin/` — Prezentare (`admin-week.tsx`, `guests-panel.tsx`); also `employees/`, `reports/`, `settings/`, `activity/` (`describe.ts` formats log lines), and `menu/`.
 - `src/app/(app)/catering/` — orders page and menu.
-- `src/app/actions/` — server actions: session, orders, menu, options, default-extras, templates, guests, users, settings, push.
+- `src/app/actions/` — server actions: session, orders, menu, options, templates, guests, users, settings, push.
 - `src/app/api/` — `export/{week,month,credentials}`, `images/[id]`, `cron/{reminders,orders}`.
 - `src/components/`:
-  - `app-nav` (header + bottom tabs), `menu-page`/`menu-tabs`/`menu-editor`, `week-options-panel`, `default-extras-panel`, `variants-editor`, `templates-panel`
+  - `app-nav` (header + bottom tabs), `menu-page`/`menu-tabs`/`menu-editor`, `week-options-panel`, `variants-editor`, `templates-panel`
   - `day-counts` (totals table), `day-names` (catering day list), `reminders` (push UI), `ui` (btn/Card/input styles), `logo`, `meal-visual`, `week-nav`
 - `src/lib/`:
-  - `auth`, `roles`, `login-limit`, `activity`, `data` (menus/orders/eaters), `reports` (summaries, Excel, count columns), `jobs` (reminders/email), `push`, `mail`, `holidays`, `week-options`, `default-extras`, `option-data`
+  - `auth`, `roles`, `login-limit`, `activity`, `data` (menus/orders/eaters), `reports` (summaries, Excel, count columns), `jobs` (reminders/email), `push`, `mail`, `holidays`, `week-options`, `option-data`
   - `meals` (option names/colours), `variants`, `guests`, `settings`, `dates`, `images`, `offline-queue`, `i18n/`
 - `scripts/` — `build-migrate` (runs at build), `migrate`, `bootstrap` (first-deploy accounts), `seed` (local), `data` (51 employees + role accounts), `reset-password`, `import-paper` and `paper/2026-11-09.ts`, `make-icons`.
 - `public/` — `sw.js`, manifests, `offline.html`, `brand/` (logo SVGs, `app-icon.png`), `icons/`.
@@ -204,12 +202,12 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 
 ## 11. Open questions and ideas
 
-**Waiting on the director or caterer:**
+**Confirmed on 10 November 2026:** Balkan pays for lunches monthly. Lunch costs do not come out of employee paychecks.
 
-- How lunch is paid: a company budget or deducted from salaries? This unlocks the cost dashboard and payroll export.
+**Waiting on the director or caterer:**
 - How and when the caterer delivers (daily vs twice a week), and until when they accept changes. This unlocks the late-absence feature and emails per delivery.
 
-**Ideas not built yet:** lunch rating, home-screen badge for empty days, Monday summary notification, QR-code sign-in on the onboarding sheet, canteen pickup tablet, departments in reports, a Romanian version of HOW-TO-USE.md.
+**Ideas not built yet:** lunch rating, home-screen badge for empty days, Monday summary notification, QR-code sign-in on the onboarding sheet, canteen pickup tablet, a Romanian version of HOW-TO-USE.md.
 
 **Known gaps:**
 

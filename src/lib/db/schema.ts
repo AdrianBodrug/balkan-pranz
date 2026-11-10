@@ -49,6 +49,7 @@ export const users = pgTable(
     active: boolean("active").notNull().default(true),
     /** Allergies or diet notes for the kitchen ("fără nuci", "fără lactoză"). Shown to catering and accounting. */
     dietNote: text("diet_note"),
+    dietRestrictions: text("diet_restrictions").array(),
     /** Whether this account orders lunch (off for shared accounts like "contabilitate"). */
     ordersMeals: boolean("orders_meals").notNull().default(true),
     /** Bumped on password change/reset to invalidate existing sessions. */
@@ -173,6 +174,9 @@ export const weekOptions = pgTable(
     price: doublePrecision("price"),
     /** Extras only: types to choose from, e.g. bread → white / wholegrain / black. */
     variants: jsonb("variants").$type<OptionVariant[]>(),
+    /** Monday = 0. Null means offered every workday, including existing options. */
+    weekdays: integer("weekdays").array(),
+    accent: text("accent"),
   },
   (t) => [primaryKey({ columns: [t.weekStart, t.key] })],
 );
@@ -237,6 +241,8 @@ export type TemplateOption = {
   nameEn: string | null;
   price: number | null;
   variants?: OptionVariant[] | null;
+  weekdays?: number[] | null;
+  accent?: string | null;
 };
 export type TemplateMeal = { weekday: number; option: string; dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null };
 export type TemplateData = {

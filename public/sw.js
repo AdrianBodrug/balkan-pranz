@@ -1,7 +1,7 @@
 // Service worker: installable app, offline copies of the pages you visited, and lunch reminders.
 const OFFLINE = "/offline.html";
 const SHELL = "pranz-v7"; // offline page + icon
-const PAGES = "pranz-pages"; // signed-in pages, deleted at sign-out
+const PAGES = "pranz-pages-v2"; // signed-in pages, deleted at sign-out
 const ASSETS = "pranz-assets"; // versioned JS/CSS, icons and meal photos
 const KEEP = [SHELL, PAGES, ASSETS];
 const HOMES = ["/order", "/admin", "/catering"];

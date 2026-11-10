@@ -1,0 +1,1 @@
+ALTER TABLE "week_options" ADD COLUMN "weekdays" integer[];

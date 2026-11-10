@@ -9,17 +9,17 @@ Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`
 ## What it does
 
 - **Employees** sign in and pick one main option per day for the coming week. They can also add opt-in extras such as a dessert, or mark "I won't be present". Each option shows its dishes and a photo when one has been uploaded. A day left empty at the deadline counts as absent, so no meal is ordered.
-- **Meal options are set per week.** The defaults are *Standard*, *Obișnuit*, *Post / Vegan* and *Dietă*. Accounting, the administrator and catering can rename them, remove them, add another main course or an extra, and set a price for each. Removed default options can be added back, and a week can copy the options of the week before.
+- **Meal options.** A new week starts with *Standard*, *Obișnuit*, *Post / Vegan* and *Dietă*. Accounting, administrators and catering can use **Adaugă** in a day’s header to add a main course or bread for that day. The same popup opens weekly option management for renaming, removing, pricing, restoring defaults and copying last week’s options.
 - **Accounting** (`accounting` role) has a weekly overview with filters and can edit anyone's choice, even after the deadline. Accounting also has:
   - monthly reports with Excel export
-  - employee management: add, edit, labels, password resets and onboarding credential sheets
+  - employee management: add, edit, assign departments, reset passwords and onboarding credential sheets
   - the menu editor
   - the activity log
   - settings: deadline, closed days, per-week deadline overrides and meal prices
 
   Accounting can create employee and catering accounts only.
 - **Administrator** (`admin` role) can do everything accounting can, and can also create and manage accounting and administrator accounts.
-- **Catering** (`caterer` role) has a limited login: the menu editor (dishes, photos, copying a meal to other days), the week's options, and the order lists. The order lists show daily totals and names per option, with Excel in the paper-form layout.
+- **Catering** (`caterer` role) has a limited login: the menu editor (dishes, photos, copying a meal to other days), the week's options, and the order lists. The order lists show daily totals and names grouped by department for packing. Catering can filter and print one department. The Excel export includes a department column.
 
 **Helpers for employees and staff**
 
@@ -32,7 +32,7 @@ Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`
 - **Test notification**: **Setări → Notificări** sends someone who has reminders on the notification they would get right now (the reminder if they have empty days, otherwise a thank-you), to check it reaches their phone.
 - **Employee filters**: **Angajați** filters by role, lunch (including "with allergies / notes") and last sign-in.
 - **Menu templates**: on **Meniu**, save a week's menu (dishes, photos and its options) under a name, then tick one or more coming weeks to apply it to. Applying replaces the menu for the template's days, adds the template's options, and never removes an option somebody already chose.
-- **Extras every week**: on **Meniu**, catering and accounting keep a list of extras offered in every new week, starting with *Pâine* (types: albă, integrală, neagră) and *Cafea*. An extra can have types; employees then pick one, and totals, the names list, the Excel file and the email count each type. A week that has its own option list keeps it; the missing default extras can be added to it with one click.
+- **Bread**: when staff add *Pâine* to a day, employees can choose white, wholegrain or black bread with their lunch. The order lists, Excel file and email count each type.
 - **Offline**: pages you opened before still open without internet. Choices made offline are kept on the device and sent as soon as the connection is back. If the deadline passed in the meantime, the app says so and shows the saved state.
 
 The interface is in Romanian, Russian and English. Language and light/dark theme are chosen under **Cont**. The app works on phones and desktops and can be installed to the home screen on Android and iOS.
@@ -41,7 +41,7 @@ The interface is in Romanian, Russian and English. Language and light/dark theme
 
 - *Prânzul meu* (order page): on phones the top bar is the week picker plus day tabs, each day tinted with the colour of its chosen meal. On computers the day and meal cards are on the left and the week picker plus summary (which is also the day picker) on the right.
 - *Prezentare*, *Rapoarte* and the caterer's *Comenzi* show one day at a time or a list on phones, and the full week tables on computers.
-- *Meniu* is split into three tabs: *Meniul pe zile* (dishes and photos per day), *Opțiuni* (the week's options and the extras offered every week) and *Șabloane* (templates).
+- *Meniu* has two tabs, *Meniul pe zile* for dishes, photos and options by day, and *Șabloane* for templates.
 - *Cont* groups the settings (Preferințe, Bucătărie, Administrare, Securitate); signing out asks for confirmation.
 
 ## Security

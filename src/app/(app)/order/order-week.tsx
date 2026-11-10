@@ -4,7 +4,7 @@ import { Check, CircleAlert, CloudOff, History, Info, Lock, Repeat, UserX, X } f
 import type { Choice } from "@/lib/db/schema";
 import type { DayMenu, OrderCell } from "@/lib/data";
 import { formatDate } from "@/lib/dates";
-import { ABSENT, indexOptions, isBuiltin, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
+import { ABSENT, indexOptions, isBuiltin, isOfferedOn, optionName, optionStyle, variantName, type WeekOption } from "@/lib/meals";
 import { pick, type DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { repeatLastWeek, saveMyChoices, saveMyExtra } from "@/app/actions/orders";
@@ -245,7 +245,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
     const day = menu[dayIdx];
     const wasEmpty = !choices[day.date];
     const next = save([{ date: day.date, choice }]);
-    if (wasEmpty && (ox.extras.length === 0 || choice === ABSENT)) {
+    if (wasEmpty && (!ox.extras.some((o) => isOfferedOn(o, day.date)) || choice === ABSENT)) {
       const nextIdx = menu.findIndex((d, i) => i > dayIdx && !d.closed && !next[d.date]);
       if (nextIdx >= 0) {
         clearTimeout(advanceTimer.current);
@@ -260,6 +260,10 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
   const filled = openDays.filter((d) => choices[d.date]).length;
   const day = menu[active];
   const current = choices[day.date];
+  const dayMains = ox.mains.filter((o) => isOfferedOn(o, day.date));
+  const dayExtras = ox.extras.filter((o) => isOfferedOn(o, day.date));
+  const selectedOption = current ? ox.byKey.get(current) : undefined;
+  const weekChoice = current === ABSENT || (selectedOption && openDays.every((d) => isOfferedOn(selectedOption, d.date)));
 
   return (
     // Two independent columns on wide screens: the day (left) and the week picker + summary (right).
@@ -362,7 +366,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                 </div>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                {ox.mains.map(({ key: opt }) => {
+                {dayMains.map(({ key: opt }) => {
                   const meal = day.meals[opt];
                   const selected = current === opt;
                   const note = meal ? pick(lang, meal.noteRo, meal.noteRu) : "";
@@ -452,13 +456,13 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                 {current === "absent" && <Check className="size-5 text-slate-700" strokeWidth={3} />}
               </button>
 
-              {ox.extras.length > 0 && (
+              {dayExtras.length > 0 && (
                 <div className="mt-5">
                   <h3 className="mb-2 text-sm font-semibold text-slate-700">{t("order.extras")}</h3>
                   {(!current || current === ABSENT) && <p className="mb-2 text-xs text-slate-500">{t("order.extrasNeedLunch")}</p>}
                   {/* Small rounded tiles, three per row; more extras wrap onto the next row. */}
                   <div className="grid max-w-xs grid-cols-3 gap-x-3 gap-y-4">
-                    {ox.extras.map((o) => {
+                    {dayExtras.map((o) => {
                       const meal = day.meals[o.key];
                       const on = (extras[day.date] ?? []).includes(o.key);
                       const can = open && !!current && current !== ABSENT;
@@ -502,7 +506,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                     })}
                   </div>
                   {/* Extras with types (bread): once ticked, pick the type here. */}
-                  {ox.extras
+                  {dayExtras
                     .filter((o) => (o.variants?.length ?? 0) > 0 && (extras[day.date] ?? []).includes(o.key))
                     .map((o) => {
                       const picked = variants[day.date]?.[o.key] ?? o.variants![0].key;
@@ -602,8 +606,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
               <button
                 type="button"
                 className={btn("secondary", "sm", "w-full justify-start")}
-                disabled={!current || !!day.closed}
-                onClick={() => current && save(openDays.map((d) => ({ date: d.date, choice: current })))}
+                disabled={!weekChoice || !!day.closed}
+                onClick={() => current && weekChoice && save(openDays.map((d) => ({ date: d.date, choice: current })))}
               >
                 <Repeat className="size-4" /> {t("order.sameAllWeek")}
               </button>

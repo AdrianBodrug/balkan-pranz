@@ -4,8 +4,8 @@ import { db, schema } from "./db";
 import { addDays, formatDate, formatDateTime, formatWeekRange, mondayOf, nowLocal, todayLocal, workDays } from "./dates";
 import { getEaters, getOrders, getWeekMenu } from "./data";
 import { getSettings, getWeekStatuses } from "./settings";
-import { countColumns, dietNotesForWeek, getWeekSummary, weekWorkbook } from "./reports";
-import { ABSENT, optionName } from "./meals";
+import { countColumns, packingGroups, getWeekSummary, weeklyPackingNotes, weekWorkbook } from "./reports";
+import { ABSENT, isOfferedOn, optionName } from "./meals";
 import { isLang, makeT, type Lang } from "./i18n";
 import { sendPush, pushConfigured } from "./push";
 import { mailConfigured, sendMail } from "./mail";
@@ -132,35 +132,32 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
     }
     const c = s.counts[d];
     const total = mains.reduce((a, o) => a + c[o.key], 0);
-    lines.push(`${label}: ${cols.map((col) => `${col.label} ${col.count(d)}`).join(", ")} — ${t("admin.total")} ${total}`);
-    return `<tr>${td(label, true)}${cols.map((col) => td(col.count(d))).join("")}${td(total, true)}${td(c[ABSENT])}</tr>`;
+    lines.push(`${label}: ${cols.filter((col) => isOfferedOn(col.option, d)).map((col) => `${col.label} ${col.count(d)}`).join(", ")} — ${t("admin.total")} ${total}`);
+    return `<tr>${td(label, true)}${cols.map((col) => td(isOfferedOn(col.option, d) ? col.count(d) : "—")).join("")}${td(total, true)}${td(c[ABSENT])}</tr>`;
   });
   const sum = (key: string) => s.days.reduce((a, d) => a + (s.closed[d] ? 0 : s.counts[d][key]), 0);
   const grand = mains.reduce((a, o) => a + sum(o.key), 0);
-  const notes = dietNotesForWeek(s);
-  const dayShort = (d: string) => formatDate(d, lang, { weekday: "short" });
+  const groupsByDay = Object.fromEntries(s.days.map((day) => [day, packingGroups(s, day, lang, t)]));
+  const notes = weeklyPackingNotes(s.days, groupsByDay).map((note) => {
+    const days = note.servings.map(({ day, count }) =>
+      `${formatDate(day, lang, { weekday: "short", day: "numeric" })} (${count}×)`,
+    ).join(", ");
+    return `${name(note.option)} · ${note.text} · ${note.group} · ${days}`;
+  });
   const notesHtml = notes.length
-    ? `<p style="margin-top:16px;font-weight:600">${esc(t("diet.title"))}</p><ul style="margin:4px 0;padding-left:18px">${notes
-        .map((n) => `<li><b>${esc(n.name)}</b>: ${esc(n.note)} <span style="color:#64748b">(${esc(n.days.map(dayShort).join(", "))})</span></li>`)
-        .join("")}</ul>`
+    ? `<p style="margin-top:16px;font-weight:600">${esc(t("diet.title"))}</p><ul style="margin:4px 0;padding-left:18px">${notes.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>`
     : "";
-  const guestLine = (g: (typeof s.guests)[number]) => `${dayShort(g.date)} · ${g.name}: ${g.quantity} × ${name(g.choice)}${g.note ? ` (${g.note})` : ""}`;
-  const guestsHtml = s.guests.length
-    ? `<p style="margin-top:16px;font-weight:600">${esc(t("guest.title"))}</p><ul style="margin:4px 0;padding-left:18px">${s.guests.map((g) => `<li>${esc(guestLine(g))}</li>`).join("")}</ul>`
-    : "";
-  const guestsText = s.guests.length ? `\n${t("guest.title")}:\n${s.guests.map((g) => `- ${guestLine(g)}`).join("\n")}\n` : "";
-  const notesText = notes.length ? `\n${t("diet.title")}:\n${notes.map((n) => `- ${n.name}: ${n.note} (${n.days.map(dayShort).join(", ")})`).join("\n")}\n` : "";
+  const notesText = notes.length ? `\n${t("diet.title")}:\n${notes.map((line) => `- ${line}`).join("\n")}\n` : "";
   const html = `<div style="font:14px sans-serif;color:#0f172a">
 <p>${esc(t("mail.ordersIntro", { week: range }))}</p>
 <table style="border-collapse:collapse;margin:12px 0"><tr>${header.map(th).join("")}</tr>${rows.join("")}
 <tr>${td(t("admin.total"), true)}${cols.map((col) => td(s.days.reduce((a, d) => a + (s.closed[d] ? 0 : col.count(d)), 0), true)).join("")}${td(grand, true)}${td(sum(ABSENT), true)}</tr></table>
-${guestsHtml}
 ${notesHtml}
 <p>${esc(t("mail.ordersAttached"))}</p>
 <p style="color:#64748b;font-size:12px">${esc(t("mail.ordersFooter"))}</p></div>`;
-  const text = `${t("mail.ordersIntro", { week: range })}\n\n${lines.join("\n")}\n${guestsText}${notesText}\n${t("mail.ordersAttached")}\n`;
+  const text = `${t("mail.ordersIntro", { week: range })}\n\n${lines.join("\n")}\n${notesText}\n${t("mail.ordersAttached")}\n`;
 
-  const wb = await weekWorkbook(s, lang);
+  const wb = await weekWorkbook(s, lang, "catering");
   const content = Buffer.from(await wb.xlsx.writeBuffer());
   await sendMail({
     to,

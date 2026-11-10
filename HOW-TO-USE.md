@@ -89,25 +89,23 @@ Accounting runs the week: they see who chose what, fix mistakes, manage people a
 - **Oaspeți și vizitatori:** add lunches for people without an account (a visit, a trainee, a training day): the day, who it's for, the number of portions, the option and a note. They count in every total and in the caterer's lists.
 - **Descarcă Excel:** the week in the paper-form layout, with totals and a column for notes.
 
-**Meniu**: the same screen the caterer uses, in three tabs:
+**Meniu**: the same screen the caterer uses, with two tabs.
 
 - **Meniul pe zile**: for each day and option, the dishes (one per line, Romanian and optionally Russian), a description and a photo. **Copiază în alte zile** copies a dish or photo to other days.
-- **Opțiuni**:
-  - The week's options: rename, remove, add a main course or an extra, set prices. A removed standard option can be added back with **Adaugă înapoi**, and the extras offered every week with **Adaugă extra**.
-  - **Extra pentru fiecare săptămână**: the list offered in every new week (Pâine with its types, Cafea…).
+  - **Adaugă** in the day header adds a main course or bread for that day. Bread comes with three types. Open **Gestionează opțiunile săptămânii** in the popup to rename, remove or price options, or restore a standard option.
 - **Șabloane**: save the week's menu as a template, then apply it to one or more coming weeks. It asks before replacing a menu that's already filled in.
 
 **Angajați (employees)**
 
 - Search, then filter by **role**, **lunch** (orders lunch / no lunch / with allergies or notes) and **last sign-in** (e.g. "never signed in"). Tick **Inactiv** to see deactivated accounts.
-- **Adaugă angajat**: first and last name (the username is made from them), department, label (e.g. the job title), allergies/notes, role, active, orders lunch. A password is generated and shown once.
+- **Adaugă angajat**: first and last name (the username is made from them), department from the list, allergies/notes, role, active, orders lunch. A password is generated and shown once.
 - The **pencil** edits a person. The **key** gives them a new password, shown once, and signs them out everywhere.
 - **Fișă cu parole pentru conturile neutilizate → Generează și descarcă**: an Excel sheet with a fresh password for every employee who has never signed in, ready to print and hand out.
 - Accounting can manage **employee and catering** accounts. Accounting and administrator accounts can only be changed by the administrator (a lock is shown).
 
 **Rapoarte (monthly report)**
 
-Per person: lunches by option, absences and cost (from the prices in Settings or the week's option prices), with guests as one "Oaspeți" row. Use **Descarcă Excel** for the file. Change the month with the arrows.
+Per person: lunches by option, absences and cost (from the prices in Settings or the week’s option prices), with guests as one "Oaspeți" row. Balkan pays for lunches monthly, with no payroll deductions. Use **Descarcă Excel** for the file. Change the month with the arrows.
 
 **Setări (settings, gear icon)**
 
@@ -144,17 +142,17 @@ The caterer's account has two screens: **Comenzi** and **Meniu**, plus **Cont**.
 - Pick the week with the arrows. Before the deadline the lists are marked **Provizoriu** (people can still change). After it they're final.
 - **Total pe zile** (on a computer): how many of each option per day, including each bread type and the extras.
 - **Alergii și note**: everyone with an allergy or diet note who eats that week, and on which days.
-- **Lista nominală**: pick a day. You get one column per option with the count and the names, one per line.
+- **Lista nominală**: pick a day. Orders are grouped by department, with counts and names per option. Use **Departament** to show one packing group.
   - People with a note are in amber with ⚠. Tap the name to read the note.
   - Bread is grouped by type, and guests are listed in italics with their number of portions.
-- **Printează ziua**: prints that day's list, e.g. for labelling the boxes.
+- **Printează ziua**: prints the displayed list for all departments or the selected department.
 - **Descarcă Excel**: the week in the paper-form layout.
 - You also receive the week's orders by **email** after the deadline, if accounting has entered your address.
 
 **Meniu**
 
 - **Meniul pe zile**: for each day, write the dishes of each option (one per line, Romanian, Russian optional), a short description, and add a photo. Press **Salvează** for each option. **Copiază în alte zile** copies a dish or photo to other days.
-- **Opțiuni**: change the week's options, e.g. add a dessert or a second main course, rename or remove one, set a price. You can also edit the **extras offered every week**, such as bread types or coffee.
+  - **Adaugă** in the day header adds a main course or bread for that day. The popup also opens **Gestionează opțiunile săptămânii**, where you can edit options and prices.
 - **Șabloane**: if your menu repeats, save a week as a template and apply it to the next weeks in one go.
 
 Employees see your dishes and photos when they choose, so the earlier the menu is in, the better.

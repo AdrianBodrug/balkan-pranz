@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const week = new URL(req.url).searchParams.get("week") ?? "";
   if (!isMonday(week)) return new Response("Bad week", { status: 400 });
   const lang = await getLang();
-  const wb = await weekWorkbook(await getWeekSummary(week), lang);
+  const wb = await weekWorkbook(await getWeekSummary(week), lang, me.role === "caterer" ? "catering" : "staff");
   await logActivity({ action: "export.week", actor: me, details: { week }, ip: await clientIp() });
   return xlsxResponse(wb, `pranz-${week}.xlsx`);
 }

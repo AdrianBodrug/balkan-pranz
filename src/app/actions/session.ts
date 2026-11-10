@@ -12,7 +12,7 @@ import { LANG_COOKIE } from "@/lib/i18n/server";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { clientIp } from "@/lib/request";
 import { logActivity } from "@/lib/activity";
-import { cleanDietNote } from "@/lib/diet";
+import { orderedRestrictions } from "@/lib/diet";
 import { attemptKey, clearAttempts, lockRemaining, recordFailure, tierFor } from "@/lib/login-limit";
 
 export type FormState = { error?: string; ok?: boolean; message?: string; wait?: number } | undefined;
@@ -95,22 +95,31 @@ export async function changePassword(_prev: FormState, form: FormData): Promise<
 }
 
 /** The employee's own allergies / diet notes (shown to catering and accounting). */
-export async function saveMyDietNote(note: string) {
+export async function saveMyDietRestrictions(restrictions: string[], replaceLegacy: boolean) {
   const me = await getCurrentUser();
-  if (!me) return { ok: false };
-  const [old] = await db.select({ dietNote: schema.users.dietNote }).from(schema.users).where(eq(schema.users.id, me.id));
-  const next = cleanDietNote(note);
-  if ((old?.dietNote ?? null) !== next) {
-    await db.update(schema.users).set({ dietNote: next }).where(eq(schema.users.id, me.id));
+  if (!me?.ordersMeals || !Array.isArray(restrictions)) return { ok: false };
+  const next = orderedRestrictions(restrictions);
+  if (restrictions.some((restriction) => !next.some((allowed) => allowed === restriction))) return { ok: false };
+  const [old] = await db.select({
+    dietNote: schema.users.dietNote,
+    restrictions: schema.users.dietRestrictions,
+  }).from(schema.users).where(eq(schema.users.id, me.id));
+  if (!old) return { ok: false };
+  const previous = orderedRestrictions(old.restrictions ?? []);
+  if (previous.join(",") !== next.join(",") || (replaceLegacy === true && old.dietNote)) {
+    await db.update(schema.users).set({
+      dietRestrictions: next.length ? next : null,
+      ...(replaceLegacy === true ? { dietNote: null } : {}),
+    }).where(eq(schema.users.id, me.id));
     await logActivity({
       action: "user.updated",
       actor: me,
       target: me,
-      details: { changed: { dietNote: { from: old?.dietNote ?? null, to: next } } },
+      details: { changed: { dietNote: { from: [old.dietNote, ...previous].filter(Boolean).join(", "), to: [replaceLegacy === true ? null : old.dietNote, ...next].filter(Boolean).join(", ") } } },
       ip: await clientIp(),
     });
   }
-  revalidatePath("/account");
+  for (const path of ["/account", "/admin", "/admin/employees", "/catering"]) revalidatePath(path);
   return { ok: true };
 }
 

@@ -5,6 +5,7 @@
  */
 import type { Lang, T } from "./i18n";
 import type { OptionVariant } from "./db/schema";
+import { weekdayIndex } from "./dates";
 
 export type { OptionVariant };
 
@@ -18,9 +19,15 @@ export type WeekOption = {
   price: number | null;
   /** Extras only: types to choose from (bread → white / wholegrain / black). Empty or null = none. */
   variants?: OptionVariant[] | null;
+  weekdays?: number[] | null;
   /** Colour slot for added options (0, 1, 2 …); built-ins have fixed colours. */
   colorIndex: number;
+  accent?: string | null;
 };
+
+export function isOfferedOn(option: Pick<WeekOption, "weekdays">, date: string): boolean {
+  return option.weekdays == null || option.weekdays.includes(weekdayIndex(date));
+}
 
 /** Name of an extra's type in this language, falling back to another language. */
 export function variantName(v: OptionVariant | undefined, lang: Lang): string {
@@ -72,7 +79,25 @@ const EXTRA_STYLES: OptionStyle[] = [
   { dot: "bg-fuchsia-500", chip: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", tile: "from-fuchsia-50 to-pink-100 text-fuchsia-600", solid: "bg-fuchsia-600 dark:bg-[#c026d3]", tick: "bg-fuchsia-50 text-fuchsia-700", ring: "ring-fuchsia-600 dark:ring-[#c026d3]" },
 ];
 
-export function optionStyle(o: Pick<WeekOption, "key" | "colorIndex"> | undefined, key: string): OptionStyle {
+export const MEAL_ACCENTS = {
+  blue: BUILTIN_STYLE.standard,
+  amber: BUILTIN_STYLE.obisnuit,
+  teal: BUILTIN_STYLE.dieta,
+  lime: BUILTIN_STYLE.post,
+  violet: EXTRA_STYLES[0],
+  rose: EXTRA_STYLES[1],
+  cyan: EXTRA_STYLES[2],
+  orange: EXTRA_STYLES[3],
+  fuchsia: EXTRA_STYLES[4],
+} as const;
+
+export type MealAccent = keyof typeof MEAL_ACCENTS;
+export function isMealAccent(value: unknown): value is MealAccent {
+  return typeof value === "string" && Object.hasOwn(MEAL_ACCENTS, value);
+}
+
+export function optionStyle(o: Pick<WeekOption, "key" | "colorIndex" | "accent"> | undefined, key: string): OptionStyle {
+  if (o && isMealAccent(o.accent)) return MEAL_ACCENTS[o.accent];
   if (key === ABSENT || isBuiltin(key)) return BUILTIN_STYLE[key as BuiltinKey | "absent"];
   return EXTRA_STYLES[(o?.colorIndex ?? 0) % EXTRA_STYLES.length];
 }

@@ -1,15 +1,17 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Check, ChevronDown, CopyPlus, LoaderCircle, Trash2 } from "lucide-react";
+import { Camera, Check, ChevronDown, CopyPlus, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import type { MealOption } from "@/lib/db/schema";
 import type { DayMenu, MealInfo } from "@/lib/data";
-import { formatDate } from "@/lib/dates";
-import { optionName, type WeekOption } from "@/lib/meals";
+import { formatDate, mondayOf } from "@/lib/dates";
+import { MEAL_ACCENTS, isBuiltin, isMealAccent, isOfferedOn, optionName, optionStyle, type WeekOption } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { copyMealToDays, removeMealImage, saveMeal, uploadMealImage, type MealInput } from "@/app/actions/menu";
 import { MealVisual, OptionDot } from "./meal-visual";
 import { btn, Card, inputCls, labelCls } from "./ui";
+import { removeDayOption, updateOption } from "@/app/actions/options";
+import { WeekOptionsPanel } from "./week-options-panel";
 
 const textareaCls = inputCls.replace("h-11", "min-h-28 py-2.5 leading-relaxed");
 
@@ -22,33 +24,61 @@ function toInput(m?: MealInfo): MealInput {
   };
 }
 
-export function MenuEditor({ menu, options }: { menu: DayMenu[]; options: WeekOption[] }) {
+export function MenuEditor({ weekStart, menu, options, customized, canCopyPrev }: {
+  weekStart: string; menu: DayMenu[]; options: WeekOption[]; customized: boolean; canCopyPrev: boolean;
+}) {
   const { lang, t } = useT();
+  const [expanded, setExpanded] = useState<string[]>(() => menu.slice(0, 1).map((d) => d.date));
+  const [selectedDate, setSelectedDate] = useState(weekStart);
+  const dialog = useRef<HTMLDialogElement>(null);
   return (
     <div className="space-y-3">
-      {menu.map((day, i) => {
-        const filled = options.filter((o) => (day.meals[o.key]?.dishes.length ?? 0) > 0).length;
+      {menu.map((day) => {
+        const dayOptions = options.filter((o) => isOfferedOn(o, day.date));
+        const filled = dayOptions.filter((o) => (day.meals[o.key]?.dishes.length ?? 0) > 0).length;
+        const isOpen = expanded.includes(day.date);
+        const panelId = `menu-day-${day.date}`;
+        const dayLabel = formatDate(day.date, lang);
         return (
-          <details key={day.date} open={i === 0} className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl bg-card px-4 py-3.5 ring-1 ring-slate-200 group-open:rounded-b-none [&::-webkit-details-marker]:hidden">
-              <span className="flex-1 font-semibold text-slate-900 first-letter:uppercase">{formatDate(day.date, lang)}</span>
-              {day.closed ? (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{t("menu.closedDay")}</span>
-              ) : (
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${filled === options.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-                  {filled}/{options.length}
-                </span>
+          <div key={day.date} className="rounded-2xl bg-slate-50 ring-1 ring-slate-200">
+            <div className={`flex items-center gap-1.5 bg-card pr-2.5 sm:pr-4 ${isOpen ? "rounded-t-2xl" : "rounded-2xl"}`}>
+              <button type="button" aria-expanded={isOpen} aria-controls={panelId}
+                onClick={() => setExpanded((days) => isOpen ? days.filter((date) => date !== day.date) : [...days, day.date])}
+                className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-2xl py-2 pl-3 text-left sm:gap-3 sm:pl-4">
+                <span className="min-w-0 flex-1 font-semibold text-slate-900 first-letter:uppercase">{dayLabel}</span>
+                {day.closed ? (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{t("menu.closedDay")}</span>
+                ) : (
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${filled === dayOptions.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                    {filled}/{dayOptions.length}
+                  </span>
+                )}
+                <ChevronDown className={`size-5 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+              </button>
+              {!day.closed && (
+                <button type="button" aria-haspopup="dialog" aria-label={`${t("wo.add")} · ${dayLabel}`}
+                  className={btn("secondary", "sm", "min-h-10 shrink-0")}
+                  onClick={() => {
+                    setSelectedDate(day.date);
+                    if (!isOpen) setExpanded((days) => [...days, day.date]);
+                    dialog.current?.showModal();
+                  }}
+                >
+                  <Plus className="size-4" /> {t("wo.add")}
+                </button>
               )}
-              <ChevronDown className="size-5 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="grid gap-3 rounded-b-2xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:p-4 lg:grid-cols-2">
-              {options.map(({ key: opt }) => (
-                <MealForm key={`${opt}-${day.meals[opt]?.updatedAt ?? "new"}`} date={day.date} option={opt} day={day} week={menu} options={options} />
-              ))}
             </div>
-          </details>
+            <div id={panelId} hidden={!isOpen}>
+              <div className="grid gap-3 border-t border-slate-200 p-3 sm:p-4 lg:grid-cols-2">
+                {dayOptions.map(({ key: opt }) => (
+                  <MealForm key={`${opt}-${day.meals[opt]?.updatedAt ?? "new"}`} date={day.date} option={opt} day={day} week={menu} options={options} />
+                ))}
+              </div>
+            </div>
+          </div>
         );
       })}
+      <WeekOptionsPanel week={weekStart} date={selectedDate} options={options} customized={customized} canCopyPrev={canCopyPrev} dialog={dialog} />
     </div>
   );
 }
@@ -76,6 +106,9 @@ function MealForm({
   const [saving, startSave] = useTransition();
   const [uploading, startUpload] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  const [removing, startRemove] = useTransition();
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const dirty = JSON.stringify(v) !== JSON.stringify(saved);
   const opt = options.find((o) => o.key === option);
   const nameOf = (k: string) => optionName(options.find((o) => o.key === k), k, lang, t);
@@ -118,6 +151,7 @@ function MealForm({
           {nameOf(option)}
           {opt?.kind === "extra" && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-slate-500 uppercase">extra</span>}
         </h3>
+        {opt && <EditOption week={mondayOf(date)} option={opt} />}
       </div>
       <div className="space-y-3 p-4">
         <div className="flex gap-3">
@@ -170,7 +204,7 @@ function MealForm({
           <CopyToDays
             date={date}
             option={option}
-            week={week}
+            week={week.filter((d) => opt && isOfferedOn(opt, d.date))}
             hasPhoto={!!imageId}
             hasContent={saved.dishesRo.trim() !== "" || saved.dishesRu.trim() !== "" || saved.noteRo !== "" || saved.noteRu !== ""}
             disabledReason={dirty ? t("menu.copySaveFirst") : !hasRow ? t("menu.empty") : null}
@@ -182,13 +216,111 @@ function MealForm({
             </span>
           )}
           {status === "error" && <span className="text-sm text-red-600">{t("error")}</span>}
+          <button type="button" className={btn("destructive", "sm")} disabled={saving || uploading || removing} onClick={() => {
+            setRemoveError(null);
+            removeDialog.current?.showModal();
+          }}>
+            <Trash2 className="size-4" /> {t("set.remove")}
+          </button>
           <button type="button" className={btn("primary", "sm")} disabled={!dirty || saving} onClick={onSave}>
             {saving && <LoaderCircle className="size-4 animate-spin" />}
             {t("menu.save")}
           </button>
         </div>
       </div>
+      <dialog
+        ref={removeDialog}
+        aria-label={t("menu.removeTitle")}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-card p-5 text-slate-900 shadow-xl ring-1 ring-slate-200 backdrop:bg-black/40"
+        onCancel={(e) => { if (removing) e.preventDefault(); }}
+      >
+        <h4 className="font-semibold">{t("menu.removeTitle")}</h4>
+        <p className="mt-2 text-sm text-slate-600">{t("menu.removePrompt", { name: nameOf(option), date: formatDate(date, lang) })}</p>
+        {removeError && <p role="alert" className="mt-2 text-sm text-red-700">{removeError}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className={btn("secondary", "sm")} disabled={removing} onClick={() => removeDialog.current?.close()}>{t("emp.cancel")}</button>
+          <button type="button" className={btn("destructive", "sm")} disabled={removing} onClick={() => startRemove(async () => {
+            const result = await removeDayOption(date, option);
+            if (result.ok) removeDialog.current?.close();
+            else setRemoveError("error" in result && result.error === "lastMain" ? t("wo.lastMain") : t("error"));
+          })}>
+            {removing && <LoaderCircle className="size-4 animate-spin" />}
+            {t("set.remove")}
+          </button>
+        </div>
+      </dialog>
     </Card>
+  );
+}
+
+function EditOption({ week, option }: { week: string; option: WeekOption }) {
+  const { t, lang } = useT();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [accent, setAccent] = useState(option.accent ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const name = optionName(option, option.key, lang, t);
+
+  return (
+    <>
+      <button type="button" className={btn("ghost", "sm", "size-9 shrink-0 px-0")}
+        aria-label={t("wo.editOption", { name })} title={t("emp.edit")} aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current?.querySelector("form")?.reset();
+          setAccent(option.accent ?? "");
+          setError(null);
+          dialog.current?.showModal();
+        }}>
+        <Pencil className="size-4" />
+      </button>
+      <dialog ref={dialog} aria-label={t("wo.editOption", { name })}
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-card p-5 text-slate-900 shadow-xl ring-1 ring-slate-200 backdrop:bg-black/40"
+        onCancel={(e) => { if (pending) e.preventDefault(); }}
+      >
+        <h4 className="font-semibold">{t("wo.editOption", { name })}</h4>
+        <p className="mt-1 text-sm text-slate-500">{t("wo.editWeekHint")}</p>
+        <form className="mt-4 space-y-3" onSubmit={(e) => {
+          e.preventDefault();
+          if (pending) return;
+          const form = new FormData(e.currentTarget);
+          start(async () => {
+            const result = await updateOption(week, option.key, {
+              nameRo: String(form.get("nameRo") ?? ""),
+              nameRu: String(form.get("nameRu") ?? ""),
+              nameEn: String(form.get("nameEn") ?? ""),
+              accent: accent || null,
+            });
+            if (result.ok) dialog.current?.close();
+            else setError("error" in result && result.error === "nameRequired" ? t("wo.nameRequired") : t("error"));
+          });
+        }}>
+          {(["Ro", "Ru", "En"] as const).map((language) => (
+            <label key={language} className="block">
+              <span className={labelCls}>{t(`wo.name${language}`)}</span>
+              <input name={`name${language}`} className={inputCls} maxLength={40} defaultValue={option[`name${language}`] ?? ""}
+                placeholder={isBuiltin(option.key) ? t(`opt.${option.key}`) : undefined} />
+            </label>
+          ))}
+          <label className="block">
+            <span className={labelCls}>{t("wo.accent")}</span>
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" className={`size-4 shrink-0 rounded-full ${optionStyle({ ...option, accent }, option.key).dot}`} />
+              <select className={inputCls} value={accent} onChange={(e) => setAccent(e.target.value)}>
+                <option value="">{t("wo.accentDefault")}</option>
+                {Object.keys(MEAL_ACCENTS).filter(isMealAccent).map((color) => (
+                  <option key={color} value={color}>{t(`wo.accent.${color}`)}</option>
+                ))}
+              </select>
+            </span>
+          </label>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={btn("secondary", "sm")} disabled={pending} onClick={() => dialog.current?.close()}>{t("emp.cancel")}</button>
+            <button type="submit" className={btn("primary", "sm")} disabled={pending}>{t("menu.save")}</button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 

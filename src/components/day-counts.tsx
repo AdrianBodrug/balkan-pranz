@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { WeekSummary } from "@/lib/reports";
 import { formatDate } from "@/lib/dates";
-import { optionName, variantName } from "@/lib/meals";
+import { isOfferedOn, optionName, variantName } from "@/lib/meals";
 import type { Lang, T } from "@/lib/i18n";
 import { OptionDot } from "./meal-visual";
 import { Card } from "./ui";
@@ -23,7 +23,7 @@ export function DayCounts({ s, lang, t }: { s: WeekSummary; lang: Lang; t: T }) 
       </td>
       {s.days.map((d) => (
         <td key={d} className="px-3 py-2.5 text-center text-base font-semibold tabular-nums text-slate-900">
-          {s.closed[d] ? <span className="text-slate-300">—</span> : s.counts[d][o.key] || <span className="text-slate-300">0</span>}
+          {s.closed[d] || !isOfferedOn(o, d) ? <span className="text-slate-300">—</span> : s.counts[d][o.key] || <span className="text-slate-300">0</span>}
         </td>
       ))}
       <td className="px-4 py-2.5 text-center font-semibold tabular-nums text-slate-700">{optTotal(o.key)}</td>
@@ -66,7 +66,7 @@ export function DayCounts({ s, lang, t }: { s: WeekSummary; lang: Lang; t: T }) 
                       const n = s.variantCounts[d]?.[o.key]?.[v.key] ?? 0;
                       return (
                         <td key={d} className="px-3 py-1.5 text-center tabular-nums">
-                          {s.closed[d] ? <span className="text-slate-300">—</span> : n || <span className="text-slate-300">0</span>}
+                          {s.closed[d] || !isOfferedOn(o, d) ? <span className="text-slate-300">—</span> : n || <span className="text-slate-300">0</span>}
                         </td>
                       );
                     })}

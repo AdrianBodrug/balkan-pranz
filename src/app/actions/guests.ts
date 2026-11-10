@@ -5,6 +5,7 @@ import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { isValidDate, mondayOf, weekdayIndex } from "@/lib/dates";
+import { isOfferedOn } from "@/lib/meals";
 import { getWeekOptionsMap } from "@/lib/week-options";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
@@ -34,7 +35,7 @@ export async function addGuestMeal(input: GuestInput): Promise<Res> {
   if (!isValidDate(date) || weekdayIndex(date) > 4 || !Number.isFinite(quantity) || quantity < 1 || quantity > 200) return { ok: false, error: "invalid" };
   const week = mondayOf(date);
   const opts = (await getWeekOptionsMap([week])).get(week)!;
-  if (!opts.some((o) => o.key === input.choice && o.kind === "main")) return { ok: false, error: "invalid" };
+  if (!opts.some((o) => o.key === input.choice && o.kind === "main" && isOfferedOn(o, input.date))) return { ok: false, error: "invalid" };
   await ensureHolidays();
   const [closed] = await db.select().from(schema.closedDays).where(eq(schema.closedDays.date, date));
   if (closed) return { ok: false, error: "closed" };

@@ -6,8 +6,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { addDays, isMonday, isValidDate, mondayOf, weekdayIndex, workDays } from "@/lib/dates";
 import { getOrders } from "@/lib/data";
-import { ABSENT, isBuiltin, type WeekOption } from "@/lib/meals";
-import { ensureCustomized, getWeekOptionsMap } from "@/lib/week-options";
+import { ABSENT, isBuiltin, isOfferedOn, type WeekOption } from "@/lib/meals";
+import { getWeekOptionsMap } from "@/lib/week-options";
 import { getWeekStatuses } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
 import { clientIp } from "@/lib/request";
@@ -70,8 +70,7 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
   await ensureHolidays();
   const closed = new Set((await db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, days))).map((c) => c.date));
   const opts = (await getWeekOptionsMap([week])).get(week)!;
-  const mains = new Set(opts.filter((o) => o.kind === "main").map((o) => o.key));
-  const extraKeys = new Set(opts.filter((o) => o.kind === "extra").map((o) => o.key));
+  const byKey = new Map(opts.map((o) => [o.key, o]));
 
   const entries: Entry[] = [];
   const extras: Record<string, string[]> = {};
@@ -80,12 +79,16 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
   days.forEach((date, i) => {
     const src = last[workDays(prev)[i]];
     if (!src || closed.has(date)) return;
-    if (src.choice !== ABSENT && !mains.has(src.choice)) {
+    const main = byKey.get(src.choice);
+    if (src.choice !== ABSENT && (!main || main.kind !== "main" || !isOfferedOn(main, date))) {
       skipped++;
       return;
     }
     entries.push({ date, choice: src.choice });
-    extras[date] = src.choice === ABSENT ? [] : (src.extras ?? []).filter((k) => extraKeys.has(k));
+    extras[date] = src.choice === ABSENT ? [] : (src.extras ?? []).filter((k) => {
+      const extra = byKey.get(k);
+      return extra?.kind === "extra" && isOfferedOn(extra, date);
+    });
     if (src.variants) variants[date] = src.variants;
   });
   if (!entries.length) return { ok: false, error: "empty" };
@@ -96,8 +99,6 @@ export async function repeatLastWeek(week: string): Promise<RepeatResult> {
     await db.delete(schema.orderExtras).where(and(eq(schema.orderExtras.userId, me.id), eq(schema.orderExtras.date, e.date)));
     const keys = extras[e.date];
     if (keys.length) {
-      await ensureCustomized(week);
-      const byKey = new Map(opts.map((o) => [o.key, o]));
       await db.insert(schema.orderExtras).values(
         keys.map((optionKey) => {
           const vs = byKey.get(optionKey)?.variants;
@@ -168,7 +169,7 @@ async function writeExtra(
   const ok = await checkDates([date], ignoreDeadline);
   if (!ok.ok) return ok;
   const opts = (await getWeekOptionsMap([mondayOf(date)])).get(mondayOf(date))!;
-  const opt = opts.find((o) => o.key === key && o.kind === "extra");
+  const opt = opts.find((o) => o.key === key && o.kind === "extra" && isOfferedOn(o, date));
   if (!opt) return { ok: false as const, error: "invalid" as const };
   // Extras with types (bread): a known type, else the first one.
   const variant = opt.variants?.length ? (opt.variants.find((v) => v.key === variantIn) ?? opt.variants[0]).key : null;
@@ -176,8 +177,6 @@ async function writeExtra(
   if (on) {
     const [main] = await db.select().from(schema.orders).where(and(eq(schema.orders.userId, person.id), eq(schema.orders.date, date)));
     if (!main || main.choice === ABSENT) return { ok: false as const, error: "needsLunch" as const };
-    // A week still on the default options is saved as it is now, so its extras never change later.
-    await ensureCustomized(mondayOf(date));
     const updatedBy = actorId === person.id ? null : actorId;
     await db
       .insert(schema.orderExtras)
@@ -214,7 +213,7 @@ async function writeChoices(userId: number, actorId: number, entries: Entry[], i
   for (const e of entries) {
     if (e.choice === null || e.choice === ABSENT) continue;
     const opts = optsByWeek.get(mondayOf(e.date))!;
-    if (!opts.some((o) => o.key === e.choice && o.kind === "main")) return { ok: false, error: "invalid" };
+    if (!opts.some((o) => o.key === e.choice && o.kind === "main" && isOfferedOn(o, e.date))) return { ok: false, error: "invalid" };
   }
   const [target] = await db
     .select({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName })

@@ -114,10 +114,10 @@ export function TemplatesPanel({
           <p className="mt-2 text-sm text-slate-400">{t("tpl.none")}</p>
         ) : (
           <>
-            <div className="mt-2.5 flex gap-2">
+            <div className="mt-2.5 flex items-center gap-2">
               <select
                 aria-label={t("tpl.use")}
-                className={inputCls}
+                className={`${inputCls} min-w-0 flex-1`}
                 value={picked?.id ?? ""}
                 onChange={(e) => {
                   setPick(Number(e.target.value));
@@ -130,8 +130,15 @@ export function TemplatesPanel({
                   </option>
                 ))}
               </select>
-              <button className={btn("ghost", "md", "w-10 shrink-0 px-0")} disabled={pending || !picked} onClick={remove} aria-label={t("set.remove")} title={t("set.remove")}>
-                <Trash2 className="size-4" />
+              <button
+                type="button"
+                className={btn("destructive", "md", "w-11 shrink-0 p-0")}
+                disabled={pending || !picked}
+                onClick={remove}
+                aria-label={t("set.remove")}
+                title={t("set.remove")}
+              >
+                <Trash2 className="size-4 shrink-0" />
               </button>
             </div>
             <p className={`${labelCls} mt-3 flex items-center gap-1.5`}>

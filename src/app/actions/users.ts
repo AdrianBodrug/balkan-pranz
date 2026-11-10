@@ -12,6 +12,7 @@ import { clearAttemptsForUser } from "@/lib/login-limit";
 
 import { canManage, isStaff, ROLES } from "@/lib/roles";
 import { cleanDietNote } from "@/lib/diet";
+import { departmentId } from "@/lib/departments";
 
 /** Accounting and admin accounts manage users; what each may touch is decided by canManage(). */
 async function admin() {
@@ -19,13 +20,12 @@ async function admin() {
   return me && isStaff(me.role) ? me : null;
 }
 
-const FIELDS = ["firstName", "lastName", "department", "label", "dietNote", "role", "active", "ordersMeals", "username"] as const;
+const FIELDS = ["firstName", "lastName", "department", "dietNote", "role", "active", "ordersMeals", "username"] as const;
 
 export type UserInput = {
   firstName: string;
   lastName: string;
   department: string;
-  label: string;
   dietNote: string;
   role: Role;
   active: boolean;
@@ -33,14 +33,13 @@ export type UserInput = {
 };
 type Result =
   | { ok: true; username?: string; password?: string }
-  | { ok: false; error: "emp.exists" | "emp.required" | "emp.forbidden" | "error" };
+  | { ok: false; error: "emp.exists" | "emp.required" | "emp.forbidden" | "dept.invalid" | "error" };
 
 function clean(i: UserInput) {
   return {
     firstName: i.firstName.trim().replace(/\s+/g, " ").slice(0, 60),
     lastName: i.lastName.trim().replace(/\s+/g, " ").slice(0, 60),
-    department: i.department.trim().slice(0, 80) || null,
-    label: (i.label ?? "").trim().replace(/\s+/g, " ").slice(0, 60) || null,
+    department: i.department || null,
     dietNote: cleanDietNote(i.dietNote),
     role: ROLES.includes(i.role) ? i.role : "employee",
     active: !!i.active,
@@ -53,6 +52,7 @@ export async function createUser(input: UserInput): Promise<Result> {
   if (!me) return { ok: false, error: "error" };
   const v = clean(input);
   if (!v.firstName) return { ok: false, error: "emp.required" };
+  if (v.department && departmentId(v.department) !== v.department) return { ok: false, error: "dept.invalid" };
   if (!canManage(me.role, v.role)) return { ok: false, error: "emp.forbidden" };
   const username = makeUsername(v.firstName, v.lastName);
   const [dup] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, username));
@@ -74,6 +74,9 @@ export async function updateUser(id: number, input: UserInput): Promise<Result> 
   if (!v.firstName) return { ok: false, error: "emp.required" };
   const [old] = await db.select().from(schema.users).where(eq(schema.users.id, id));
   if (!old) return { ok: false, error: "error" };
+  if (v.department && v.department !== old.department && departmentId(v.department) !== v.department) {
+    return { ok: false, error: "dept.invalid" };
+  }
   if (id === me.id) {
     v.role = old.role; // can't change your own role or lock yourself out
     v.active = true;
@@ -97,6 +100,10 @@ export async function updateUser(id: number, input: UserInput): Promise<Result> 
   if (Object.keys(changed).length)
     await logActivity({ action: "user.updated", actor: me, target: { id, ...v }, details: { changed }, ip: await clientIp() });
   revalidatePath("/admin", "layout");
+  if (old.department !== v.department) {
+    revalidatePath("/account");
+    revalidatePath("/catering");
+  }
   return { ok: true, username };
 }
 

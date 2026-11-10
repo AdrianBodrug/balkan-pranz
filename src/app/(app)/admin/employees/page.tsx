@@ -6,7 +6,10 @@ import { getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui";
 import { EmployeesClient } from "./employees-client";
 
-export const metadata = { title: "Angajați" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("emp.title") };
+}
 
 export default async function EmployeesPage() {
   const me = await requireUser(STAFF_ROLES);
@@ -18,8 +21,8 @@ export default async function EmployeesPage() {
       firstName: schema.users.firstName,
       lastName: schema.users.lastName,
       department: schema.users.department,
-      label: schema.users.label,
       dietNote: schema.users.dietNote,
+      dietRestrictions: schema.users.dietRestrictions,
       role: schema.users.role,
       active: schema.users.active,
       ordersMeals: schema.users.ordersMeals,

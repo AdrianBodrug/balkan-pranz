@@ -3,10 +3,11 @@ import { requireUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { addDays, formatDate, formatDateTime, isMonday, mondayOf, todayLocal } from "@/lib/dates";
 import { getWeekStatus } from "@/lib/settings";
-import { dietNotesForWeek, getWeekSummary } from "@/lib/reports";
+import { packingGroups, getWeekSummary, weeklyPackingNotes } from "@/lib/reports";
 import { DayCounts } from "@/components/day-counts";
-import { DayNames } from "@/components/day-names";
+import { DayPacking } from "@/components/day-names";
 import { WeekNav } from "@/components/week-nav";
+import { optionName } from "@/lib/meals";
 import { btn, Card, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Comenzi" };
@@ -17,7 +18,8 @@ export default async function CateringPage({ searchParams }: { searchParams: Pro
   const param = (await searchParams).week;
   const week = param && isMonday(param) ? param : addDays(mondayOf(todayLocal()), 7);
   const [s, status] = await Promise.all([getWeekSummary(week), getWeekStatus(week)]);
-  const notes = dietNotesForWeek(s);
+  const groupsByDay = Object.fromEntries(s.days.map((day) => [day, packingGroups(s, day, lang, t)]));
+  const notes = weeklyPackingNotes(s.days, groupsByDay);
 
   return (
     <div className="space-y-5">
@@ -51,10 +53,12 @@ export default async function CateringPage({ searchParams }: { searchParams: Pro
           </h2>
           <Card className="divide-y divide-slate-100">
             {notes.map((n) => (
-              <div key={n.name} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm">
-                <span className="font-medium text-slate-900">{n.name}</span>
-                <span className="text-amber-800">{n.note}</span>
-                <span className="text-xs text-slate-500">{n.days.map((d) => formatDate(d, lang, { weekday: "short" })).join(", ")}</span>
+              <div key={JSON.stringify([n.group, n.option, n.text, n.servings])} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm">
+                <span className="font-medium text-slate-900">{optionName(s.options.find((o) => o.key === n.option), n.option, lang, t)}</span>
+                <span className="text-amber-800">{n.text}</span>
+                <span className="text-xs text-slate-500">{n.group} · {n.servings.map(({ day, count }) =>
+                  `${formatDate(day, lang, { weekday: "short", day: "numeric" })} (${count}×)`,
+                ).join(", ")}</span>
               </div>
             ))}
           </Card>
@@ -62,14 +66,12 @@ export default async function CateringPage({ searchParams }: { searchParams: Pro
       )}
       <section>
         <h2 className="mb-2 font-semibold text-slate-900 print:hidden">{t("cat.names")}</h2>
-        <DayNames
+        <DayPacking
           key={week}
           days={s.days}
           closed={s.closed}
           options={s.options}
-          counts={s.counts}
-          guests={s.guests}
-          rows={s.rows.map((r) => ({ id: r.id, name: r.name, dietNote: r.dietNote, cells: r.cells }))}
+          groupsByDay={groupsByDay}
         />
       </section>
     </div>

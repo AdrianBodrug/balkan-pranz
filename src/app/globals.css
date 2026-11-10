@@ -196,19 +196,23 @@ dialog::backdrop {
   background: rgb(15 23 42 / 0.45);
 }
 
-/* "Printează ziua": print only the day's names list, on a white page. */
+/* Keep the packing list in normal flow so it can span printed pages. */
 @media print {
-  body:has([data-print-area]) * {
-    visibility: hidden;
+  body:has([data-print-area]) :not([data-print-area], [data-print-area] *, :has([data-print-area])) {
+    display: none !important;
   }
-  [data-print-area],
-  [data-print-area] * {
-    visibility: visible;
+  body :has([data-print-area]) {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: white;
   }
   [data-print-area] {
-    position: absolute;
-    inset: 0 0 auto 0;
-    color: #000;
+    --card: #fff;
+    margin: 0;
+  }
+  [data-print-area], [data-print-area] * {
+    color: #111 !important;
   }
   html,
   body {

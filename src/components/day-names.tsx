@@ -1,50 +1,27 @@
 "use client";
 import { useState } from "react";
-import { Printer, TriangleAlert } from "lucide-react";
-import type { WeekSummary } from "@/lib/reports";
+import { ChevronDown, Printer, TriangleAlert } from "lucide-react";
+import type { WeekSummary, packingGroups } from "@/lib/reports";
 import { formatDate, todayLocal } from "@/lib/dates";
 import { optionName, variantName } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { OptionDot } from "./meal-visual";
 import { btn, Card } from "./ui";
 
-type Props = Pick<WeekSummary, "days" | "closed" | "options" | "counts" | "guests"> & {
-  rows: { id: number; name: string; dietNote?: string | null; cells: WeekSummary["rows"][number]["cells"] }[];
+type Props = Pick<WeekSummary, "days" | "closed" | "options"> & {
+  groupsByDay: Record<string, ReturnType<typeof packingGroups>>;
 };
 
-/** Who eats what, one day at a time: a column per option, one name per line. */
-export function DayNames({ days, closed, options, counts, guests, rows }: Props) {
+export function DayPacking({ days, closed, options, groupsByDay }: Props) {
   const { t, lang } = useT();
   const openDays = days.filter((d) => !closed[d]);
   const today = todayLocal();
   const [day, setDay] = useState(() => openDays.find((d) => d >= today) ?? openDays[0] ?? days[0]);
-  const [noteFor, setNoteFor] = useState<number | null>(null);
-  const mains = options.filter((o) => o.kind === "main");
-  const extras = options.filter((o) => o.kind === "extra");
-  const dayTotal = (d: string) => mains.reduce((a, o) => a + counts[d][o.key], 0);
-  const person = (p: Props["rows"][number]) => (
-    <li key={p.id}>
-      {p.dietNote ? (
-        <>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-left font-medium text-amber-700 hover:underline print:no-underline"
-            aria-expanded={noteFor === p.id}
-            onClick={() => setNoteFor(noteFor === p.id ? null : p.id)}
-          >
-            {p.name} <TriangleAlert className="size-3.5 shrink-0" />
-          </button>
-          <span className={`mb-1 block rounded-lg bg-amber-50 px-2 py-0.5 text-xs leading-5 text-amber-800 ${noteFor === p.id ? "" : "hidden print:block"}`}>
-            {p.dietNote}
-          </span>
-        </>
-      ) : (
-        <span className="text-slate-700">{p.name}</span>
-      )}
-    </li>
-  );
-  // Main options always get a column; extras only when somebody took one that day.
-  const columns = [...mains, ...extras.filter((o) => counts[day]?.[o.key] > 0)];
+  const [groupFilter, setGroupFilter] = useState("");
+  const groups = groupsByDay[day];
+  const lunchCount = (n: number) => n === 1 ? t("cat.oneMeal") : t("cat.dayMeals", { n });
+  const selectedGroup = groups.find((group) => group.key === groupFilter);
+  const shownGroups = selectedGroup ? [selectedGroup] : groups;
 
   return (
     <section data-print-area>
@@ -60,81 +37,92 @@ export function DayNames({ days, closed, options, counts, guests, rows }: Props)
                 aria-selected={active}
                 onClick={() => {
                   setDay(d);
-                  setNoteFor(null);
+                  setGroupFilter("");
                 }}
                 className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                   active ? "bg-brand text-white" : "bg-card text-slate-600 ring-1 ring-slate-200 ring-inset hover:ring-brand-300"
                 }`}
               >
                 <span className="first-letter:uppercase">{formatDate(d, lang, { weekday: "short", day: "numeric" }).replace(".", "")}</span>
-                <span className={`ml-1.5 tabular-nums ${active ? "text-brand-100" : "text-slate-400"}`}>{closed[d] ? "—" : dayTotal(d)}</span>
+                {" "}
+                <span className={`ml-1.5 tabular-nums ${active ? "text-brand-100" : "text-slate-400"}`}>{closed[d] ? "—" : groupsByDay[d].reduce((n, group) => n + group.total, 0)}</span>
               </button>
             );
           })}
         </div>
         {!closed[day] && (
-          <button type="button" className={btn("secondary", "sm")} onClick={() => window.print()}>
-            <Printer className="size-4" /> {t("cat.printDay")}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {groups.length > 0 && (
+              <div className="relative max-w-full">
+                <select
+                  aria-label={t("emp.department")}
+                  className={btn("secondary", "sm", "max-w-full cursor-pointer appearance-none pr-9")}
+                  value={selectedGroup?.key ?? ""}
+                  onChange={(e) => setGroupFilter(e.target.value)}
+                >
+                  <option value="">{t("dept.all")}</option>
+                  {groups.map((group) => <option key={group.key} value={group.key}>{group.name}</option>)}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-500" />
+              </div>
+            )}
+            <button type="button" className={btn("secondary", "sm")} onClick={() => window.print()}>
+              <Printer className="size-4" /> {t("cat.printDay")}
+            </button>
+          </div>
         )}
       </div>
 
-      <h3 className="mb-2 text-base font-semibold text-slate-900 first-letter:uppercase">
-        {formatDate(day, lang)}
-        {!closed[day] && <span className="ml-2 font-normal text-slate-500">· {t("cat.dayMeals", { n: dayTotal(day) })}</span>}
-      </h3>
+      <h3 className="mb-2 hidden font-semibold first-letter:uppercase print:block">{formatDate(day, lang)}</h3>
 
       {closed[day] ? (
         <Card className="p-5 text-sm text-slate-500">{t("order.closedDay")}</Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4">
-          {columns.map((o) => {
-            const people = rows.filter((r) => r.cells[day]?.choice === o.key || (r.cells[day]?.extras ?? []).includes(o.key));
-            const dayGuests = guests.filter((g) => g.date === day && g.choice === o.key);
-            const n = counts[day][o.key];
-            return (
-              <Card key={o.key} className="overflow-hidden print:break-inside-avoid">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
-                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
-                    <OptionDot option={o.key} opt={o} />
-                    <span className="truncate">{optionName(o, o.key, lang, t)}</span>
-                    {o.kind === "extra" && (
-                      <span className="rounded bg-slate-100 px-1.5 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">extra</span>
-                    )}
-                  </span>
-                  <span className="text-2xl font-bold tabular-nums text-slate-900">{n}</span>
-                </div>
-                {n === 0 ? (
-                  <p className="px-4 py-3 text-sm text-slate-400">{t("cat.nobody")}</p>
-                ) : (
-                  <ul className="px-4 py-2 text-sm leading-7">
-                    {o.variants?.length
-                      ? // Extras with types (bread): the names under each type.
-                        [...o.variants, { key: "", nameRo: "—", nameRu: "—", nameEn: "—" }].map((v) => {
-                          const group = people.filter((p) => (p.cells[day]?.variants?.[o.key] ?? "") === v.key || (v.key === "" && !o.variants!.some((x) => x.key === p.cells[day]?.variants?.[o.key])));
-                          if (!group.length) return null;
-                          return (
-                            <li key={v.key || "none"} className="mt-1 first:mt-0">
-                              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                                {variantName(v, lang)} <span className="text-slate-400">· {group.length}</span>
-                              </p>
-                              <ul>{group.map(person)}</ul>
+        <div className="space-y-5">
+          {shownGroups.length === 0 && <Card className="p-5 text-sm text-slate-500">{t("cat.nobody")}</Card>}
+          {shownGroups.map((group) => (
+            <section key={group.key}>
+              <h4 className="mb-2 font-semibold text-slate-900 print:break-after-avoid">
+                {group.name} <span className="ml-1 font-normal text-slate-500">· {lunchCount(group.total)}</span>
+              </h4>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-2">
+                {group.items.map((item) => {
+                  const o = options.find((option) => option.key === item.key)!;
+                  return (
+                    <Card key={o.key} className="overflow-hidden print:break-inside-avoid">
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+                        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800">
+                          <OptionDot option={o.key} opt={o} />
+                          <span className="truncate">{optionName(o, o.key, lang, t)}</span>
+                          {o.kind === "extra" && (
+                            <span className="rounded bg-slate-100 px-1.5 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">extra</span>
+                          )}
+                        </span>
+                        <span className="text-2xl font-bold tabular-nums text-slate-900">{item.count}</span>
+                      </div>
+                      {item.variants.length > 0 && (
+                        <ul className="px-4 py-2 text-sm text-slate-600">
+                          {item.variants.map(({ key, count }) => (
+                            <li key={key}>{variantName(o.variants?.find((v) => v.key === key), lang)} · {count}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {item.notes.length > 0 && (
+                        <ul aria-label={t("diet.title")} className="space-y-1 border-t border-slate-100 px-4 py-2 text-sm text-amber-800">
+                          {item.notes.map(({ text, count }) => (
+                            <li key={text} className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
+                              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                              <span>{count} × {text}</span>
                             </li>
-                          );
-                        })
-                      : people.map(person)}
-                    {dayGuests.map((g) => (
-                      <li key={`g${g.id}`} className="text-slate-600 italic">
-                        {t("guest.prefix")}: {g.name}
-                        {g.quantity > 1 && <span className="font-semibold not-italic"> ×{g.quantity}</span>}
-                        {g.note && <span className="block text-xs leading-5 text-amber-800 not-italic">{g.note}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
-            );
-          })}
+                          ))}
+                        </ul>
+                      )}
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </section>

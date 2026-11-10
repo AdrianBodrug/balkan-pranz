@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
+import { departmentName } from "@/lib/departments";
 import { getT } from "@/lib/i18n/server";
 import type { DictKey } from "@/lib/i18n";
 import { LangSwitch } from "@/components/lang-switch";
@@ -33,12 +34,12 @@ export default async function AccountPage() {
   const { t } = await getT();
   const theme = await getTheme();
   const [info] = await db
-    .select({ dietNote: schema.users.dietNote, label: schema.users.label, department: schema.users.department })
+    .select({ dietNote: schema.users.dietNote, dietRestrictions: schema.users.dietRestrictions, department: schema.users.department })
     .from(schema.users)
     .where(eq(schema.users.id, me.id));
   const name = `${me.firstName} ${me.lastName}`.trim();
   const initials = ((me.firstName[0] ?? "") + (me.lastName[0] ?? "")).toUpperCase();
-  const about = [info?.label, info?.department].filter(Boolean).join(" · ");
+  const about = info?.department ? departmentName(info.department, t) : null;
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -73,7 +74,7 @@ export default async function AccountPage() {
       {me.ordersMeals && (
         <Group title={t("account.groupKitchen")}>
           <div className="p-4">
-            <DietNoteForm initial={info?.dietNote ?? ""} />
+            <DietNoteForm initial={info?.dietRestrictions ?? []} legacyNote={info?.dietNote ?? null} />
           </div>
         </Group>
       )}

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserPlus } from "lucide-react";
 import type { GuestMeal } from "@/lib/guests";
 import { formatDate } from "@/lib/dates";
-import { optionName, type WeekOption } from "@/lib/meals";
+import { isOfferedOn, optionName, type WeekOption } from "@/lib/meals";
 import { useT } from "@/lib/i18n/client";
 import { addGuestMeal, removeGuestMeal } from "@/app/actions/guests";
 import { OptionDot } from "@/components/meal-visual";
@@ -25,9 +25,9 @@ export function GuestsPanel({
   const { t, lang } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const mains = options.filter((o) => o.kind === "main");
+  const mains = (date: string) => options.filter((o) => o.kind === "main" && isOfferedOn(o, date));
   const openDays = days.filter((d) => !closed[d]);
-  const blank = { date: openDays[0] ?? days[0], name: "", choice: mains[0]?.key ?? "", quantity: "1", note: "" };
+  const blank = { date: openDays[0] ?? days[0], name: "", choice: mains(openDays[0] ?? days[0])[0]?.key ?? "", quantity: "1", note: "" };
   const [form, setForm] = useState<typeof blank | null>(null);
   const [error, setError] = useState<string | null>(null);
   const byKey = new Map(options.map((o) => [o.key, o]));
@@ -94,7 +94,11 @@ export function GuestsPanel({
             <div className="grid gap-3 sm:grid-cols-[150px_minmax(0,1fr)]">
               <div>
                 <label htmlFor="g-date" className={labelCls}>{t("set.date")}</label>
-                <select id="g-date" className={inputCls} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}>
+                <select id="g-date" className={inputCls} value={form.date} onChange={(e) => {
+                  const date = e.target.value;
+                  const available = mains(date);
+                  setForm({ ...form, date, choice: available.some((o) => o.key === form.choice) ? form.choice : available[0]?.key ?? "" });
+                }}>
                   {openDays.map((d) => (
                     <option key={d} value={d}>{formatDate(d, lang, { weekday: "long", day: "numeric" })}</option>
                   ))}
@@ -128,7 +132,7 @@ export function GuestsPanel({
               <div>
                 <label htmlFor="g-choice" className={labelCls}>{t("guest.option")}</label>
                 <select id="g-choice" className={inputCls} value={form.choice} onChange={(e) => setForm({ ...form, choice: e.target.value })}>
-                  {mains.map((o) => (
+                  {mains(form.date).map((o) => (
                     <option key={o.key} value={o.key}>{optionName(o, o.key, lang, t)}</option>
                   ))}
                 </select>

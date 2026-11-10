@@ -1,13 +1,14 @@
 "use client";
-import { localeFor } from "@/lib/dates";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, FileKey2, KeyRound, LoaderCircle, Lock, Pencil, Plus, Search, TriangleAlert, X } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
+import { DEPARTMENTS, departmentId, departmentName } from "@/lib/departments";
+import { formatDietRestrictions } from "@/lib/diet";
 import { makeUsername } from "@/lib/usernames";
-import { canManage, manageableRoles } from "@/lib/roles";
+import { canManage, isStaff, manageableRoles } from "@/lib/roles";
 import { createUser, resetPassword, updateUser, type UserInput } from "@/app/actions/users";
 import { btn, Card, inputCls, labelCls } from "@/components/ui";
 
@@ -17,35 +18,48 @@ type U = {
   firstName: string;
   lastName: string;
   department: string | null;
-  label: string | null;
   dietNote: string | null;
+  dietRestrictions: string[] | null;
   role: Role;
   active: boolean;
   ordersMeals: boolean;
   lastLoginAt: string | null;
 };
 
-/** Name · Role · Lunch · Last login · Actions */
-const COLS = "grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px] gap-x-3";
-const COLS_MD = "md:grid-cols-[minmax(0,1fr)_112px_96px_128px_76px] lg:grid-cols-[minmax(0,1fr)_140px_120px_160px_80px]";
+/** Name · Role · Department · Lunch · Actions */
+const COLS = "grid-cols-[minmax(0,1fr)_112px_128px_96px_76px] lg:grid-cols-[minmax(0,1fr)_140px_160px_120px_80px] gap-x-3";
+const COLS_MD = "md:grid-cols-[minmax(0,1fr)_112px_128px_96px_76px] lg:grid-cols-[minmax(0,1fr)_140px_160px_120px_80px]";
 const collator = new Intl.Collator("ro", { sensitivity: "base" });
 
-const empty: UserInput = { firstName: "", lastName: "", department: "", label: "", dietNote: "", role: "employee", active: true, ordersMeals: true };
+function departmentFilterValue(department: string | null) {
+  return department ? `department:${departmentId(department) ?? department}` : "unassigned";
+}
+
+const empty: UserInput = { firstName: "", lastName: "", department: "", dietNote: "", role: "employee", active: true, ordersMeals: true };
 
 export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: number; meRole: Role }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [roleF, setRoleF] = useState<Role | "all">("all");
   const [lunchF, setLunchF] = useState<"all" | "yes" | "no" | "notes">("all");
+  const [departmentF, setDepartmentF] = useState("");
   const [loginF, setLoginF] = useState<"all" | "never" | "week" | "month">("all");
   // The moment the page opened, for "last sign-in" filters (kept stable across renders).
   const [now] = useState(() => Date.now());
   const [form, setForm] = useState<{ id: number | null; v: UserInput } | null>(null);
+  const editedUser = form?.id ? users.find((user) => user.id === form.id) : undefined;
+  const storedDepartment = editedUser?.department;
+  const legacyDepartment = storedDepartment && !departmentId(storedDepartment) ? storedDepartment : null;
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ title: string; username: string; password: string } | null>(null);
   const [pending, start] = useTransition();
+
+  const departments = [...new Set<string>([
+    ...DEPARTMENTS,
+    ...users.flatMap(({ department }) => department ? [departmentId(department) ?? department] : []),
+  ])];
 
   const list = useMemo(() => {
     const n = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -55,24 +69,25 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
         (u) =>
           (showInactive || u.active) &&
           (roleF === "all" || u.role === roleF) &&
+          (!departmentF || departmentFilterValue(u.department) === departmentF) &&
           (lunchF === "all" ||
             (lunchF === "yes" && u.ordersMeals && u.role !== "caterer") ||
             (lunchF === "no" && (!u.ordersMeals || u.role === "caterer")) ||
-            (lunchF === "notes" && !!u.dietNote)) &&
+            (lunchF === "notes" && !!(u.dietNote || u.dietRestrictions?.length))) &&
           (loginF === "all" ||
             (loginF === "never" && !u.lastLoginAt) ||
             (loginF === "week" && days(u.lastLoginAt) <= 7) ||
             (loginF === "month" && !!u.lastLoginAt && days(u.lastLoginAt) > 30)) &&
           (!n ||
-            `${u.lastName} ${u.firstName} ${u.username} ${u.department ?? ""} ${u.label ?? ""} ${u.dietNote ?? ""}`
+            `${u.lastName} ${u.firstName} ${u.username} ${u.department ? departmentName(u.department, t) : ""} ${formatDietRestrictions(u.dietRestrictions ?? [], u.dietNote, t)}`
               .toLowerCase()
               .normalize("NFD")
               .replace(/[\u0300-\u036f]/g, "")
               .includes(n)),
       )
       .sort((a, b) => collator.compare(`${a.lastName} ${a.firstName}`.trim(), `${b.lastName} ${b.firstName}`.trim()));
-  }, [users, q, showInactive, roleF, lunchF, loginF, now]);
-  const filtering = roleF !== "all" || lunchF !== "all" || loginF !== "all" || showInactive || !!q.trim();
+  }, [users, q, showInactive, roleF, lunchF, departmentF, loginF, now, t]);
+  const filtering = roleF !== "all" || lunchF !== "all" || loginF !== "all" || !!departmentF || showInactive || !!q.trim();
 
   const name = (u: { firstName: string; lastName: string }) => `${u.lastName} ${u.firstName}`.trim();
 
@@ -97,9 +112,6 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
 
   const selectCls = `${inputCls} pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat`;
 
-  const lastLogin = (iso: string | null) =>
-    iso ? new Intl.DateTimeFormat(localeFor(lang), { dateStyle: "medium", timeZone: "Europe/Chisinau" }).format(new Date(iso)) : t("emp.never");
-
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -113,12 +125,19 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-center">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-center">
         <select className={selectCls} value={roleF} onChange={(e) => setRoleF(e.target.value as Role | "all")} aria-label={t("emp.role")}>
           <option value="all">{t("ef.allRoles")}</option>
           {(["employee", "accounting", "admin", "caterer"] as Role[]).map((r) => (
             <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
           ))}
+        </select>
+        <select className={selectCls} value={departmentF} onChange={(e) => setDepartmentF(e.target.value)} aria-label={t("emp.department")}>
+          <option value="">{t("dept.all")}</option>
+          {departments.map((department) => (
+            <option key={department} value={departmentFilterValue(department)}>{departmentName(department, t)}</option>
+          ))}
+          <option value="unassigned">{t("dept.unassigned")}</option>
         </select>
         <select className={selectCls} value={lunchF} onChange={(e) => setLunchF(e.target.value as typeof lunchF)} aria-label={t("emp.lunch")}>
           <option value="all">{t("ef.lunchAll")}</option>
@@ -126,13 +145,13 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
           <option value="no">{t("ef.lunchNo")}</option>
           <option value="notes">{t("ef.lunchNotes")}</option>
         </select>
-        <select className={`${selectCls} col-span-2 sm:col-span-1`} value={loginF} onChange={(e) => setLoginF(e.target.value as typeof loginF)} aria-label={t("emp.lastLogin")}>
+        <select className={selectCls} value={loginF} onChange={(e) => setLoginF(e.target.value as typeof loginF)} aria-label={t("emp.lastLogin")}>
           <option value="all">{t("ef.loginAll")}</option>
           <option value="never">{t("ef.loginNever")}</option>
           <option value="week">{t("ef.loginWeek")}</option>
           <option value="month">{t("ef.loginMonth")}</option>
         </select>
-        <label className="col-span-2 flex items-center gap-2 px-1 text-sm text-slate-600 sm:col-span-1">
+        <label className="col-span-2 flex items-center gap-2 px-1 text-sm text-slate-600 lg:col-span-1">
           <input type="checkbox" className="size-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           {t("emp.inactive")}
         </label>
@@ -147,6 +166,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
               setQ("");
               setRoleF("all");
               setLunchF("all");
+              setDepartmentF("");
               setLoginF("all");
               setShowInactive(false);
             }}
@@ -161,8 +181,8 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
         <div className={`hidden border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs font-semibold tracking-wide text-slate-500 uppercase md:grid ${COLS}`}>
           <span>{t("admin.name")}</span>
           <span>{t("emp.role")}</span>
+          <span>{t("emp.department")}</span>
           <span>{t("emp.lunch")}</span>
-          <span>{t("emp.lastLogin")}</span>
           <span className="text-right">{t("emp.actions")}</span>
         </div>
         <ul className="divide-y divide-slate-100">
@@ -170,36 +190,30 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
             <li key={u.id} className={`px-4 py-3 ${u.active ? "" : "opacity-50"}`}>
               <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 ${COLS_MD}`}>
                 <div className="col-start-1 row-start-1 min-w-0">
-                  <p className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-medium text-slate-900">{name(u)}</span>
-                    {u.label && (
-                      <span className="max-w-[55%] shrink-0 truncate rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-100 ring-inset" title={u.label}>
-                        {u.label}
-                      </span>
-                    )}
-                  </p>
+                  <p className="truncate font-medium text-slate-900">{name(u)}</p>
                   <p className="truncate text-xs text-slate-500">
                     <span className="font-mono">{u.username}</span>
-                    {u.department && <> · {u.department}</>}
+                    {u.department && <span className="md:hidden"> · {departmentName(u.department, t)}</span>}
                   </p>
-                  {u.dietNote && (
+                  {(u.dietNote || !!u.dietRestrictions?.length) && (
                     <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900 ring-1 ring-amber-200 ring-inset">
                       <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-600" />
                       <span>
-                        <span className="font-semibold">{t("diet.short")}:</span> {u.dietNote}
+                        <span className="font-semibold">{t("diet.short")}:</span> {formatDietRestrictions(u.dietRestrictions ?? [], u.dietNote, t)}
                       </span>
                     </p>
                   )}
                 </div>
                 {/* Phones: one wrapped line under the name. Tablet and up: three table cells. */}
                 <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:contents">
-                  <span className="md:col-start-2 md:row-start-1">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${u.role === "employee" ? "bg-slate-100 text-slate-600" : u.role === "admin" ? "bg-brand text-white" : "bg-brand-50 text-brand-700"}`}>
-                      {t(`role.${u.role}` as DictKey)}
-                    </span>
+                  <span className="text-sm text-slate-600 md:col-start-2 md:row-start-1">
+                    {t(`role.${u.role}` as DictKey)}
                   </span>
-                  <span className="md:col-start-3 md:row-start-1">
-                    {u.role === "caterer" ? (
+                  <span className="hidden min-w-0 text-sm text-slate-600 [overflow-wrap:anywhere] md:col-start-3 md:row-start-1 md:block">
+                    {departmentName(u.department, t)}
+                  </span>
+                  <span className="md:col-start-4 md:row-start-1">
+                    {u.role === "caterer" || (isStaff(u.role) && !u.ordersMeals) ? (
                       <span className="hidden text-sm text-slate-300 md:inline">—</span>
                     ) : u.ordersMeals ? (
                       <span className="hidden items-center gap-1 text-sm text-slate-600 md:inline-flex">
@@ -209,10 +223,6 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                     ) : (
                       <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs whitespace-nowrap text-slate-500 ring-1 ring-slate-200">{t("emp.noMeals")}</span>
                     )}
-                  </span>
-                  <span className={`text-xs whitespace-nowrap md:col-start-4 md:row-start-1 md:text-sm ${u.lastLoginAt ? "text-slate-500" : "text-amber-600"}`}>
-                    <span className="md:hidden">{t("emp.lastLogin")}: </span>
-                    {lastLogin(u.lastLoginAt)}
                   </span>
                 </div>
                 <div className="col-start-2 row-start-1 flex justify-end gap-1 md:col-start-5">
@@ -229,8 +239,7 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
                           v: {
                             firstName: u.firstName,
                             lastName: u.lastName,
-                            department: u.department ?? "",
-                            label: u.label ?? "",
+                            department: departmentId(u.department) ?? u.department ?? "",
                             dietNote: u.dietNote ?? "",
                             role: u.role,
                             active: u.active,
@@ -277,112 +286,117 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
 
       {form && (
         <Modal onClose={() => setForm(null)} title={form.id ? t("emp.edit") : t("emp.add")}>
-          <div className="space-y-5">
-            {/* Identity */}
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="f-first" className={labelCls}>{t("emp.firstName")}</label>
-                  <input id="f-first" className={inputCls} value={form.v.firstName} onChange={(e) => setForm({ ...form, v: { ...form.v, firstName: e.target.value } })} autoFocus />
+          <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <div className="space-y-5 px-5 pb-4 sm:px-6">
+              {/* Identity */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="f-first" className={labelCls}>{t("emp.firstName")}</label>
+                    <input id="f-first" className={inputCls} value={form.v.firstName} onChange={(e) => setForm({ ...form, v: { ...form.v, firstName: e.target.value } })} autoFocus />
+                  </div>
+                  <div>
+                    <label htmlFor="f-last" className={labelCls}>{t("emp.lastName")}</label>
+                    <input id="f-last" className={inputCls} value={form.v.lastName} onChange={(e) => setForm({ ...form, v: { ...form.v, lastName: e.target.value } })} />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="f-last" className={labelCls}>{t("emp.lastName")}</label>
-                  <input id="f-last" className={inputCls} value={form.v.lastName} onChange={(e) => setForm({ ...form, v: { ...form.v, lastName: e.target.value } })} />
-                </div>
-              </div>
-              {form.v.firstName.trim() && (
-                <p className="text-xs text-slate-500">
-                  {t("emp.usernamePreview")}: <span className="font-mono text-slate-700">{makeUsername(form.v.firstName, form.v.lastName)}</span>
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
+                {form.v.firstName.trim() && (
+                  <p className="text-xs text-slate-500">
+                    {t("emp.usernamePreview")}: <span className="font-mono text-slate-700">{makeUsername(form.v.firstName, form.v.lastName)}</span>
+                  </p>
+                )}
                 <div>
                   <label htmlFor="f-dept" className={labelCls}>{t("emp.department")}</label>
-                  <input id="f-dept" className={inputCls} value={form.v.department} onChange={(e) => setForm({ ...form, v: { ...form.v, department: e.target.value } })} />
+                  <select
+                    id="f-dept"
+                    className={inputCls}
+                    value={form.v.department}
+                    aria-describedby="f-dept-hint"
+                    onChange={(e) => setForm({ ...form, v: { ...form.v, department: e.target.value } })}
+                  >
+                    <option value="">{t("dept.unassigned")}</option>
+                    {legacyDepartment && <option value={legacyDepartment}>{legacyDepartment}</option>}
+                    {DEPARTMENTS.map((id) => <option key={id} value={id}>{t(`dept.${id}`)}</option>)}
+                  </select>
+                  <p id="f-dept-hint" className="mt-1 text-xs text-slate-500">{t("dept.hint")}</p>
                 </div>
                 <div>
-                  <label htmlFor="f-label" className={labelCls}>{t("emp.label")}</label>
+                  <label htmlFor="f-diet" className={labelCls}>{t("diet.label")}</label>
                   <input
-                    id="f-label"
+                    id="f-diet"
                     className={inputCls}
-                    value={form.v.label}
-                    maxLength={60}
-                    placeholder={t("emp.labelPlaceholder")}
-                    onChange={(e) => setForm({ ...form, v: { ...form.v, label: e.target.value } })}
+                    value={form.v.dietNote}
+                    maxLength={160}
+                    placeholder={t("diet.placeholder")}
+                    onChange={(e) => setForm({ ...form, v: { ...form.v, dietNote: e.target.value } })}
                   />
+                  <p className="mt-1 text-xs text-slate-500">{t("diet.visibility")}</p>
+                  {!!editedUser?.dietRestrictions?.length && (
+                    <p className="mt-1 text-sm text-amber-800">{formatDietRestrictions(editedUser.dietRestrictions, null, t)}</p>
+                  )}
                 </div>
               </div>
-              <div>
-                <label htmlFor="f-diet" className={labelCls}>{t("diet.label")}</label>
-                <input
-                  id="f-diet"
-                  className={inputCls}
-                  value={form.v.dietNote}
-                  maxLength={160}
-                  placeholder={t("diet.placeholder")}
-                  onChange={(e) => setForm({ ...form, v: { ...form.v, dietNote: e.target.value } })}
-                />
-                <p className="mt-1 text-xs text-slate-500">{t("diet.visibility")}</p>
-              </div>
-            </div>
 
-            {/* Access */}
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="f-role" className={labelCls}>{t("emp.role")}</label>
-                <select
-                  id="f-role"
-                  className={inputCls}
-                  value={form.v.role}
-                  disabled={form.id === meId}
-                  onChange={(e) => setForm({ ...form, v: { ...form.v, role: e.target.value as Role } })}
-                >
-                  {(form.id === meId ? [form.v.role] : manageableRoles(meRole)).map((r) => (
-                    <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="divide-y divide-slate-200 rounded-xl ring-1 ring-slate-200 ring-inset">
-                <SwitchRow
-                  label={t("emp.active")}
-                  hint={t("emp.activeHint")}
-                  checked={form.v.active}
-                  disabled={form.id === meId}
-                  onChange={(active) => setForm({ ...form, v: { ...form.v, active } })}
-                />
-                {form.v.role !== "caterer" && (
+              {/* Access */}
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="f-role" className={labelCls}>{t("emp.role")}</label>
+                  <select
+                    id="f-role"
+                    className={inputCls}
+                    value={form.v.role}
+                    disabled={form.id === meId}
+                    onChange={(e) => setForm({ ...form, v: { ...form.v, role: e.target.value as Role } })}
+                  >
+                    {(form.id === meId ? [form.v.role] : manageableRoles(meRole)).map((r) => (
+                      <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="divide-y divide-slate-200 rounded-xl ring-1 ring-slate-200 ring-inset">
                   <SwitchRow
-                    label={t("emp.ordersMeals")}
-                    hint={t("emp.ordersMealsHint")}
-                    checked={form.v.ordersMeals}
-                    onChange={(ordersMeals) => setForm({ ...form, v: { ...form.v, ordersMeals } })}
+                    label={t("emp.active")}
+                    hint={t("emp.activeHint")}
+                    checked={form.v.active}
+                    disabled={form.id === meId}
+                    onChange={(active) => setForm({ ...form, v: { ...form.v, active } })}
                   />
-                )}
+                  {form.v.role !== "caterer" && (
+                    <SwitchRow
+                      label={t("emp.ordersMeals")}
+                      hint={t("emp.ordersMealsHint")}
+                      checked={form.v.ordersMeals}
+                      onChange={(ordersMeals) => setForm({ ...form, v: { ...form.v, ordersMeals } })}
+                    />
+                  )}
+                </div>
+                {form.id === meId && <p className="text-xs text-slate-500">{t("emp.selfLocked")}</p>}
+                {form.id !== meId && meRole !== "admin" && <p className="text-xs text-slate-500">{t("emp.rolesLimited")}</p>}
               </div>
-              {form.id === meId && <p className="text-xs text-slate-500">{t("emp.selfLocked")}</p>}
-              {form.id !== meId && meRole !== "admin" && <p className="text-xs text-slate-500">{t("emp.rolesLimited")}</p>}
-            </div>
 
-            {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{t(error as DictKey)}</p>}
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
-              <button className={btn("secondary", "md")} onClick={() => setForm(null)}>{t("emp.cancel")}</button>
-              <button className={btn("primary", "md", "sm:min-w-28")} onClick={submit} disabled={pending}>
+              {error && <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{t(error as DictKey)}</p>}
+            </div>
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-card px-5 py-3 sm:px-6">
+              <button type="button" className={btn("secondary", "md")} onClick={() => setForm(null)}>{t("emp.cancel")}</button>
+              <button type="submit" className={btn("primary", "md", "sm:min-w-28")} disabled={pending}>
                 {pending && <LoaderCircle className="size-4 animate-spin" />}
                 {t("emp.save")}
               </button>
             </div>
-          </div>
+          </form>
         </Modal>
       )}
 
       {secret && (
         <Modal onClose={() => setSecret(null)} title={secret.title}>
-          <SecretView username={secret.username} password={secret.password} />
-          <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {t("emp.newPasswordHint")}
-          </p>
-          <button className={btn("primary", "md", "mt-5 w-full")} onClick={() => setSecret(null)}>{t("close")}</button>
+          <div className="px-5 pb-5 sm:px-6">
+            <SecretView username={secret.username} password={secret.password} />
+            <p className="mt-4 flex gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              {t("emp.newPasswordHint")}
+            </p>
+            <button className={btn("primary", "md", "mt-5 w-full")} onClick={() => setSecret(null)}>{t("close")}</button>
+          </div>
         </Modal>
       )}
     </div>
@@ -459,17 +473,30 @@ function SwitchRow({
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useT();
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" className="pb-safe max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl sm:p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <h2 className="pt-0.5 text-lg leading-snug font-bold text-slate-900">{title}</h2>
-          <button className="-m-1 flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" onClick={onClose} aria-label="Close">
-            <X className="size-5" />
-          </button>
-        </div>
-        {children}
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-2xl bg-card text-slate-900 shadow-xl ring-1 ring-slate-200 backdrop:bg-ink/50"
+      onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+    >
+      <div className="mb-4 flex items-center justify-between gap-3 px-5 pt-4 sm:px-6">
+        <h2 id={titleId} className="text-lg leading-snug font-bold text-slate-900">{title}</h2>
+        <button type="button" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={() => ref.current?.close()} aria-label={t("close")}>
+          <X className="size-5" />
+        </button>
       </div>
-    </div>
+      {children}
+    </dialog>
   );
 }
