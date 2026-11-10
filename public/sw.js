@@ -1,13 +1,13 @@
 // Service worker: installable app, offline copies of the pages you visited, and lunch reminders.
 const OFFLINE = "/offline.html";
-const SHELL = "pranz-v7"; // offline page + icon
+const SHELL = "pranz-v8"; // offline page + icon
 const PAGES = "pranz-pages-v2"; // signed-in pages, deleted at sign-out
 const ASSETS = "pranz-assets"; // versioned JS/CSS, icons and meal photos
 const KEEP = [SHELL, PAGES, ASSETS];
 const HOMES = ["/order", "/admin", "/catering"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE, "/brand/app-icon.png"])));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE, "/brand/app-icon.png", "/brand/app-icon.svg"])));
   self.skipWaiting();
 });
 
@@ -98,8 +98,8 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(data.title || "Prânz Balkan", {
       body: data.body || "",
-      icon: "/icons/light-192.png?v=2",
-      badge: "/icons/light-192.png?v=2",
+      icon: "/icons/light-192.png?v=3",
+      badge: "/icons/light-192.png?v=3",
       tag: data.tag || "pranz",
       data: { url: data.url || "/order" },
     }),

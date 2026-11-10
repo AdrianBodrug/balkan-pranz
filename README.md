@@ -121,7 +121,7 @@ By default the import keeps choices people already made in the app and menu entr
 ## Branding
 
 - Logo: `public/brand/logo.svg` (and `logo-dark.svg`) is the B|P mark, traced from the company logo with the text and the "Pro Health" label removed.
-- App icon ("B|P Meniul"): made from `design/logo/source-meniul.jpg`. `npm run icons` cuts it out of its black background and writes the in-app logo (`public/brand/app-icon.png`), the favicon and the home-screen icons (`public/icons/`, the same icon for light and dark mode). To change the icon, replace that file, run the command, and bump `ICON_VERSION` in `src/lib/icon-version.ts` (and the `?v=` in the two `public/manifest-*.webmanifest` files) so browsers fetch the new files instead of a cached copy.
+- The site logo uses `public/brand/app-icon.svg`. Run `npm run icons` to regenerate the browser, offline and home-screen PNGs from it. When replacing the artwork, bump `ICON_VERSION` and the icon URLs in the manifests and service worker so browsers fetch the new files.
 - Colours: `--brand-*` variables at the top of `src/app/globals.css`. The main blue `#043b94` is sampled from the logo. Dark mode remaps the colours under `:root.dark`. Each meal option has its own colour set (dot, light tint, strong fill) in `src/lib/meals.ts`.
 
 ## Useful scripts
@@ -134,4 +134,4 @@ By default the import keeps choices people already made in the app and menu entr
 | `npm run db:seed` | Local only: create missing accounts, passwords to `credentials/*.csv` (add `-- --demo` for the sample menu and choices) |
 | `npm run user:reset -- <username>` | Set a new random password for one account (uses `DATABASE_URL` if set) |
 | `npm run import:paper` | Preview or import a transcribed paper week (see above) |
-| `npm run icons` | Rebuild the app icon, favicon and home-screen icons from `design/logo/source-meniul.jpg` |
+| `npm run icons` | Rebuild the app icon, favicon and home-screen icons from `public/brand/app-icon.svg` |

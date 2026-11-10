@@ -42,10 +42,10 @@ export function TemplatesPanel({
   const apply = () => {
     if (!picked) return;
     if (!targets.length) return setMsg({ ok: false, text: t("tpl.pickWeeks"), where: "apply" });
-    const replacing = upcoming.filter((u) => targets.includes(u.week) && u.hasMenu);
-    if (replacing.length && !confirm(t("tpl.replaceConfirm", { weeks: replacing.map((u) => formatWeekRange(u.week, lang)).join(", ") }))) return;
+    const weeks = targets.map((week) => formatWeekRange(week, lang)).join(", ");
+    if (!confirm(t("tpl.replaceConfirm", { weeks }))) return;
     start(async () => {
-      const r = await applyTemplate(picked.id, targets);
+      const r = await applyTemplate(picked.id, targets, true);
       setMsg(r.ok ? { ok: true, text: t("tpl.appliedWeeks", { n: r.weeks ?? targets.length }), where: "apply" } : { ok: false, text: t("error"), where: "apply" });
       if (r.ok) setTargets([]);
       router.refresh();

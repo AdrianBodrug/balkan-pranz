@@ -1,50 +1,8 @@
-/**
- * Builds every app icon from the "B|P Meniul" artwork (design/logo/source-meniul.jpg, a rounded
- * square on black):
- *   - cuts the rounded square out of the black background (transparent PNG),
- *   - makes a full-bleed square copy whose corners are filled with the edge colour, for iOS and
- *     Android, which round the corners themselves,
- *   - writes the in-app logo, favicon, home-screen and maskable icons.
- * Run with `npm run icons`.
- */
-import { mkdirSync, rmSync } from "node:fs";
+/** Builds browser and home-screen PNG icons from the website's vector badge. */
+import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 
-const SOURCE = "design/logo/source-meniul.jpg";
-
-async function cutout() {
-  const { data, info } = await sharp(SOURCE).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width: W, height: H } = info;
-  const out = Buffer.alloc(W * H * 4);
-  const maxAt = (x: number, y: number) => {
-    const i = (y * W + x) * 3;
-    return Math.max(data[i], data[i + 1], data[i + 2]);
-  };
-  // Inside = brighter than the black backdrop. The artwork has no near-black pixels of its own.
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && maxAt(x, y) > 40;
-  let minX = W, minY = H, maxX = 0, maxY = 0;
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 3;
-      const o = (y * W + x) * 4;
-      const m = maxAt(x, y);
-      let edge = false;
-      for (let dy = -2; dy <= 2 && !edge; dy++) for (let dx = -2; dx <= 2 && !edge; dx++) if (inside(x + dx, y + dy) !== inside(x, y)) edge = true;
-      // Edge pixels are the artwork blended with black: alpha from brightness, colour un-blended.
-      const a = edge ? Math.min(1, Math.max(0, (m - 12) / 200)) : inside(x, y) ? 1 : 0;
-      out[o + 3] = Math.round(a * 255);
-      for (let c = 0; c < 3; c++) out[o + c] = a > 0 ? Math.min(255, Math.round(data[i + c] / Math.max(a, 0.35))) : 0;
-      if (a > 0.5) {
-        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-      }
-    }
-  const size = Math.max(maxX - minX, maxY - minY) + 1;
-  return sharp(out, { raw: { width: W, height: H, channels: 4 } })
-    .extract({ left: minX, top: minY, width: size, height: size })
-    .png()
-    .toBuffer();
-}
+const SOURCE = "public/brand/app-icon.svg";
 
 /** Corners filled by stretching the nearest edge pixel outwards, so a system mask never shows black. */
 async function fullBleed(icon: Buffer, size: number) {
@@ -70,10 +28,8 @@ async function fullBleed(icon: Buffer, size: number) {
 }
 
 async function main() {
-  const icon = await cutout();
+  const icon = await sharp(SOURCE).png().toBuffer();
   const square = await fullBleed(icon, 1024);
-  mkdirSync("design/logo", { recursive: true });
-  await sharp(icon).png().toFile("design/logo/bp-meniul-icon.png");
   await sharp(icon).resize(512, 512).png().toFile("public/brand/app-icon.png");
 
   // Maskable: the artwork at 84% on a blurred copy of itself, so a circle mask keeps all of it.
@@ -83,7 +39,6 @@ async function main() {
     .png()
     .toBuffer();
 
-  rmSync("public/icons", { recursive: true, force: true });
   mkdirSync("public/icons", { recursive: true });
   // One artwork for both themes (the manifests and <head> still pick light-* or dark-* by theme).
   for (const t of ["light", "dark"]) {

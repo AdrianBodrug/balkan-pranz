@@ -379,7 +379,7 @@ export const en: Record<DictKey, string> = {
   "tpl.onWeeks": "To the weeks",
   "tpl.hasMenu": "has a menu",
   "tpl.pickWeeks": "Tick at least one week.",
-  "tpl.replaceConfirm": "The existing menu will be replaced for: {weeks}. Continue?",
+  "tpl.replaceConfirm": "Replace the menus for {weeks}? Orders for options no longer offered will be removed. Unavailable extra types will be cleared.",
   "tpl.appliedWeeks": "Template applied to {n} weeks",
   "tpl.applyN": "Apply to {n} weeks",
   "var.title": "Types (optional)",

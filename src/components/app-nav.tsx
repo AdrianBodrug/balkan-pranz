@@ -65,7 +65,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
           <Link href="/" className="shrink-0" aria-label="Prânz Balkan">
-            <Logo className="size-10" />
+            <Logo className="size-10 drop-shadow-[0_3px_5px_#2563eb66]" />
           </Link>
           <nav className="hidden flex-1 items-center gap-1 lg:flex">
             {items

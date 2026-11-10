@@ -1,15 +1,15 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { and, eq, gte, inArray, lte, max } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db, schema } from "@/lib/db";
+import { db, schema, type DB } from "@/lib/db";
 import type { TemplateData } from "@/lib/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
-import { addDays, isMonday, weekdayIndex, workDays } from "@/lib/dates";
-import { isBuiltin, isOfferedOn } from "@/lib/meals";
-import { ensureCustomized, getWeekOptions } from "@/lib/week-options";
-import { optionUsage, purgeOptions } from "@/lib/option-data";
+import { addDays, isMonday, mondayOf, todayLocal, weekdayIndex, workDays } from "@/lib/dates";
+import { defaultWeekOptions, isOfferedOn } from "@/lib/meals";
+import { getWeekOptions } from "@/lib/week-options";
+import { purgeOptionsForDates } from "@/lib/option-data";
 
 type Res = { ok: true; meals?: number } | { ok: false; error: "forbidden" | "invalid" | "nameRequired" | "empty" };
 
@@ -23,12 +23,12 @@ function revalidate() {
 }
 
 /** Copies a photo so a template and a week never share (and delete) the same image. */
-async function copyImage(id: string | null): Promise<string | null> {
+async function copyImage(id: string | null, conn: DB = db): Promise<string | null> {
   if (!id) return null;
-  const [img] = await db.select().from(schema.images).where(eq(schema.images.id, id));
+  const [img] = await conn.select().from(schema.images).where(eq(schema.images.id, id));
   if (!img) return null;
   const newId = randomUUID();
-  await db.insert(schema.images).values({ id: newId, mime: img.mime, data: img.data });
+  await conn.insert(schema.images).values({ id: newId, mime: img.mime, data: img.data });
   return newId;
 }
 
@@ -61,69 +61,82 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
   return { ok: true, meals: kept.length };
 }
 
-/**
- * Fills a week from a template. Options the template has are added (or renamed to match); a
- * standard option the template doesn't have is removed only if nobody chose it yet. Menu entries
- * for the template's days are replaced; other days are left alone. Closed days are skipped.
- */
-export async function applyTemplate(id: number, weekStarts: string[]): Promise<Res & { weeks?: number }> {
+/** Replaces the menus for the selected upcoming weeks as one transaction. */
+export async function applyTemplate(id: number, weekStarts: string[], confirmed: boolean): Promise<Res & { weeks?: number }> {
   const me = await editor();
   if (!me) return { ok: false, error: "forbidden" };
-  const weeks = [...new Set(Array.isArray(weekStarts) ? weekStarts : [])].filter((w) => typeof w === "string" && isMonday(w)).slice(0, 12);
-  if (!weeks.length) return { ok: false, error: "invalid" };
-  const [tpl] = await db.select().from(schema.menuTemplates).where(eq(schema.menuTemplates.id, Number(id)));
-  if (!tpl) return { ok: false, error: "invalid" };
-  let total = 0;
-  for (const w of weeks) total += await applyToWeek(tpl.data, w);
+  const firstUpcoming = addDays(mondayOf(todayLocal()), 7);
+  const weeks = [...new Set(Array.isArray(weekStarts) ? weekStarts : [])].sort();
+  if (confirmed !== true || !weeks.length || weeks.length > 12 ||
+      weeks.some((w) => typeof w !== "string" || !isMonday(w) || w < firstUpcoming)) {
+    return { ok: false, error: "invalid" };
+  }
+
+  const total = await db.transaction(async (tx) => {
+    const [tpl] = await tx.select().from(schema.menuTemplates)
+      .where(eq(schema.menuTemplates.id, Number(id))).for("share");
+    if (!tpl) return null;
+    let written = 0;
+    for (const week of weeks) written += await applyToWeek(tx, tpl.data, week);
+    return written;
+  });
+  if (total === null) return { ok: false, error: "invalid" };
   revalidate();
   return { ok: true, meals: total, weeks: weeks.length };
 }
 
-async function applyToWeek(data: TemplateData, weekStart: string): Promise<number> {
+async function applyToWeek(tx: DB, data: TemplateData, weekStart: string): Promise<number> {
+  const days = workDays(weekStart);
+  const weekWhere = eq(schema.weekOptions.weekStart, weekStart);
+  const rows = await tx.select().from(schema.weekOptions)
+    .where(weekWhere).orderBy(schema.weekOptions.key).for("update");
+  const current = rows.length ? rows : defaultWeekOptions();
+  const options = data.options ?? defaultWeekOptions();
+  const offered = new Map(options.map((o) => [o.key, o]));
 
-  if (data.options) {
-    await ensureCustomized(weekStart);
-    const { options: cur } = await getWeekOptions(weekStart);
-    const [{ pos }] = await db.select({ pos: max(schema.weekOptions.position) }).from(schema.weekOptions).where(eq(schema.weekOptions.weekStart, weekStart));
-    let next = (pos ?? 0) + 1;
-    for (const o of data.options) {
-      const names = { nameRo: o.nameRo, nameRu: o.nameRu, nameEn: o.nameEn, price: o.price, accent: o.accent ?? null, variants: o.kind === "extra" ? (o.variants ?? null) : null };
-      const existing = cur.find((c) => c.key === o.key);
-      if (existing) {
-        // Applying a template may expand availability. Keep days already offered by the target week.
-        const weekdays = existing.weekdays && o.weekdays ? [...new Set([...existing.weekdays, ...o.weekdays])] : null;
-        await db.update(schema.weekOptions).set({ ...names, weekdays }).where(and(eq(schema.weekOptions.weekStart, weekStart), eq(schema.weekOptions.key, o.key)));
-      } else {
-        await db.insert(schema.weekOptions).values({ weekStart, key: o.key, kind: o.kind, ...names, weekdays: o.weekdays ?? null, position: next++ });
-      }
-    }
-    const unwanted = cur.filter((c) => isBuiltin(c.key) && !data.options!.some((o) => o.key === c.key)).map((c) => c.key);
-    const unused: string[] = [];
-    for (const k of unwanted) if ((await optionUsage(weekStart, k)) === 0) unused.push(k);
-    // Never leave a week without a main course.
-    const mainsLeft = (await getWeekOptions(weekStart)).options.filter((o) => o.kind === "main" && !unused.includes(o.key));
-    if (unused.length && workDays(weekStart).every((date) => mainsLeft.some((o) => isOfferedOn(o, date)))) {
-      await purgeOptions(weekStart, unused);
-      await db.delete(schema.weekOptions).where(and(eq(schema.weekOptions.weekStart, weekStart), inArray(schema.weekOptions.key, unused)));
-    }
+  // Keep orders for options that still exist on the same day and have the same kind.
+  for (const date of days) {
+    const removed = current.filter((o) => {
+      const next = offered.get(o.key);
+      return !next || next.kind !== o.kind || !isOfferedOn(next, date);
+    }).map((o) => o.key);
+    await purgeOptionsForDates([date], removed, tx);
+  }
+  for (const option of options) {
+    if (option.kind !== "extra") continue;
+    const variants = option.variants?.map((v) => v.key) ?? [];
+    await tx.update(schema.orderExtras).set({ variant: null }).where(and(
+      inArray(schema.orderExtras.date, days),
+      eq(schema.orderExtras.optionKey, option.key),
+      variants.length ? notInArray(schema.orderExtras.variant, variants) : undefined,
+    ));
   }
 
-  const days = workDays(weekStart);
-  const offered = new Map((await getWeekOptions(weekStart)).options.map((o) => [o.key, o]));
-  const closed = new Set((await db.select().from(schema.closedDays).where(inArray(schema.closedDays.date, days))).map((c) => c.date));
+  await tx.delete(schema.weekOptions).where(weekWhere);
+  if (data.options?.length) {
+    await tx.insert(schema.weekOptions).values(data.options.map((option, position) => ({
+      ...option,
+      weekStart,
+      position,
+    })));
+  }
+
+  const removedMeals = await tx.delete(schema.meals).where(inArray(schema.meals.date, days))
+    .returning({ imageId: schema.meals.imageId });
+  const images = removedMeals.flatMap(({ imageId }) => imageId ? [imageId] : []);
+  if (images.length) await tx.delete(schema.images).where(inArray(schema.images.id, images));
+
+  const closed = new Set((await tx.select().from(schema.closedDays)
+    .where(inArray(schema.closedDays.date, days))).map((c) => c.date));
   let written = 0;
   for (const m of data.meals) {
-    const date = addDays(weekStart, m.weekday);
+    const date = days[m.weekday];
     const option = offered.get(m.option);
-    if (m.weekday > 4 || closed.has(date) || !option || !isOfferedOn(option, date)) continue;
-    const [old] = await db.select().from(schema.meals).where(and(eq(schema.meals.date, date), eq(schema.meals.option, m.option)));
-    const imageId = await copyImage(m.imageId);
-    const values = { dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, noteEn: m.noteEn ?? null, imageId, updatedAt: new Date() };
-    await db
-      .insert(schema.meals)
-      .values({ date, option: m.option, ...values })
-      .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set: values });
-    if (old?.imageId) await db.delete(schema.images).where(eq(schema.images.id, old.imageId));
+    if (!date || closed.has(date) || !option || !isOfferedOn(option, date)) continue;
+    await tx.insert(schema.meals).values({
+      date, option: m.option, dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu,
+      noteEn: m.noteEn ?? null, imageId: await copyImage(m.imageId, tx),
+    });
     written++;
   }
   return written;

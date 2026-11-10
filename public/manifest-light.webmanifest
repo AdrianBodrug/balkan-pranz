@@ -12,17 +12,17 @@
   "lang": "ro",
   "icons": [
     {
-      "src": "/icons/light-192.png?v=2",
+      "src": "/icons/light-192.png?v=3",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/icons/light-512.png?v=2",
+      "src": "/icons/light-512.png?v=3",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "/icons/light-maskable-512.png?v=2",
+      "src": "/icons/light-maskable-512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

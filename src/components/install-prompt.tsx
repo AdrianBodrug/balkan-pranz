@@ -1,4 +1,5 @@
 "use client";
+import { ICON_VERSION } from "@/lib/icon-version";
 import { useEffect, useState } from "react";
 import { Share, SquarePlus, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
@@ -56,9 +57,9 @@ export function InstallPrompt() {
     <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md lg:bottom-6">
       <div className="flex gap-3 rounded-2xl bg-card p-4 shadow-xl ring-1 ring-slate-200">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/light-192.png?v=2" alt="" className="size-12 shrink-0 rounded-xl dark:hidden" />
+        <img src={`/icons/light-192.png?v=${ICON_VERSION}`} alt="" className="size-12 shrink-0 rounded-xl dark:hidden" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/dark-192.png?v=2" alt="" className="hidden size-12 shrink-0 rounded-xl dark:block" />
+        <img src={`/icons/dark-192.png?v=${ICON_VERSION}`} alt="" className="hidden size-12 shrink-0 rounded-xl dark:block" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-900">{t("install.title")}</p>
           {mode === "ios" ? (
