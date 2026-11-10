@@ -114,6 +114,10 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
   const mains = opts2.filter((o) => o.kind === "main");
   const name = (key: string) => optionName(s.options.find((o) => o.key === key), key, lang, t);
   const range = formatWeekRange(week, lang);
+  const copy = settings.orderEmailCopy[lang];
+  const subject = (copy?.subject || t("mail.ordersSubject")).replaceAll("{week}", range);
+  const intro = (copy?.intro || t("mail.ordersIntro")).replaceAll("{week}", range);
+  const footer = (copy?.footer || t("mail.ordersFooter")).replaceAll("{week}", range);
 
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const th = (x: string) => `<th style="padding:6px 10px;background:#043b94;color:#fff;font:600 13px sans-serif;text-align:center">${esc(x)}</th>`;
@@ -147,19 +151,18 @@ export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?:
     : "";
   const notesText = notes.length ? `\n${t("diet.title")}:\n${notes.map((line) => `- ${line}`).join("\n")}\n` : "";
   const html = `<div style="font:14px sans-serif;color:#0f172a">
-<p>${esc(t("mail.ordersIntro", { week: range }))}</p>
+<p>${esc(intro).replace(/\r?\n/g, "<br>")}</p>
 <table style="border-collapse:collapse;margin:12px 0"><tr>${header.map(th).join("")}</tr>${rows.join("")}
 <tr>${td(t("admin.total"), true)}${cols.map((col) => td(s.days.reduce((a, d) => a + (s.closed[d] ? 0 : col.count(d)), 0), true)).join("")}${td(grand, true)}${td(sum(ABSENT), true)}</tr></table>
 ${notesHtml}
-<p>${esc(t("mail.ordersAttached"))}</p>
-<p style="color:#64748b;font-size:12px">${esc(t("mail.ordersFooter"))}</p></div>`;
-  const text = `${t("mail.ordersIntro", { week: range })}\n\n${lines.join("\n")}\n${notesText}\n${t("mail.ordersAttached")}\n`;
+<p style="color:#64748b;font-size:12px">${esc(footer).replace(/\r?\n/g, "<br>")}</p></div>`;
+  const text = `${intro}\n\n${lines.join("\n")}\n${notesText}\n${footer}\n`;
 
   const wb = await weekWorkbook(s, lang, "catering");
   const content = Buffer.from(await wb.xlsx.writeBuffer());
   await sendMail({
     to,
-    subject: t("mail.ordersSubject", { week: range }),
+    subject,
     html,
     text,
     attachments: [{ filename: `pranz-${week}.xlsx`, content, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],

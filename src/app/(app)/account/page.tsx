@@ -97,7 +97,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
             <div className="border-t border-slate-100 bg-surface p-3 sm:p-4">
-              <StaffSettings />
+              <StaffSettings canEditEmailCopy={me.role === "admin"} />
             </div>
           </details>
         </Group>

@@ -8,7 +8,7 @@ import { lastOrderEmails } from "@/lib/jobs";
 import { pushConfigured, pushRecipients } from "@/lib/push";
 import { SettingsClient } from "./settings-client";
 
-export async function StaffSettings() {
+export async function StaffSettings({ canEditEmailCopy }: { canEditEmailCopy: boolean }) {
   const thisWeek = mondayOf(todayLocal());
   await ensureHolidays();
   const mailWeeks = [-7, 0, 7, 14].map((n) => addDays(thisWeek, n));
@@ -22,6 +22,7 @@ export async function StaffSettings() {
   return (
     <SettingsClient
       settings={settings}
+      canEditEmailCopy={canEditEmailCopy}
       overrides={overrides.filter((o) => o.deadline).map((o) => ({ weekStart: o.weekStart, deadline: o.deadline! }))}
       closed={closed}
       weeks={[0, 7, 14, 21, 28].map((n) => addDays(thisWeek, n))}

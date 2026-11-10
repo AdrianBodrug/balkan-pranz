@@ -51,6 +51,12 @@ export async function getWeekSummary(week: string) {
   return { week, days, closed, rows, counts, variantCounts, options, guests };
 }
 
+function comparePackingGroups(a: { key: string; name: string }, b: { key: string; name: string }, lang: Lang) {
+  return Number(a.key === "guests") - Number(b.key === "guests")
+    || Number(a.key === "unassigned") - Number(b.key === "unassigned")
+    || a.name.localeCompare(b.name, lang);
+}
+
 /** Packing quantities and dietary notes without account or guest identities. */
 export function packingGroups(s: WeekSummary, day: string, lang: Lang, t: ReturnType<typeof makeT>) {
   if (s.closed[day]) return [];
@@ -89,9 +95,7 @@ export function packingGroups(s: WeekSummary, day: string, lang: Lang, t: Return
     if (guest.date === day) add("guests", t("guest.rowName"), guest.choice, guest.quantity, guest.note);
   }
   return [...groups.values()]
-    .sort((a, b) => Number(a.key === "guests") - Number(b.key === "guests")
-      || Number(a.key === "unassigned") - Number(b.key === "unassigned")
-      || a.name.localeCompare(b.name, lang))
+    .sort((a, b) => comparePackingGroups(a, b, lang))
     .map(({ items, ...group }) => ({
       ...group,
       items: s.options.flatMap((option) => {
@@ -161,7 +165,7 @@ function styleHeader(row: ExcelJS.Row) {
 const thin = { style: "thin" as const, color: { argb: "FFCBD5E1" } };
 const border = { top: thin, left: thin, bottom: thin, right: thin };
 
-/** Excel in the same layout as the paper form: one row per person, one column per option per day, ✓ marks. */
+/** Weekly totals, plus either anonymous packing tables or the staff order grid. */
 export async function weekWorkbook(s: WeekSummary, lang: Lang, audience: "staff" | "catering") {
   const t = makeT(lang);
   const wb = new ExcelJS.Workbook();
@@ -195,18 +199,35 @@ export async function weekWorkbook(s: WeekSummary, lang: Lang, audience: "staff"
 
   if (audience === "catering") {
     const sheet = wb.addWorksheet(t("cat.names"));
-    sheet.columns = [24, 24, 24, 12, 30, 48].map((width) => ({ width }));
-    styleHeader(sheet.addRow([t("set.date"), t("emp.department"), t("guest.option"), t("guest.quantity"), t("var.title"), t("diet.title")]));
+    sheet.columns = [24, 24, 12, 30, 48].map((width) => ({ width }));
+    const headings = [t("set.date"), t("guest.option"), t("guest.quantity"), t("var.title"), t("diet.title")];
+    const sections = new Map<string, { key: string; name: string; rows: (string | number)[][] }>();
+    const optionsByKey = new Map(opts.map((option) => [option.key, option]));
     for (const day of s.days) {
       for (const group of packingGroups(s, day, lang, t)) {
+        const section = sections.get(group.key) ?? { key: group.key, name: group.name, rows: [] };
+        sections.set(group.key, section);
         for (const item of group.items) {
-          const option = s.options.find((o) => o.key === item.key)!;
+          const option = optionsByKey.get(item.key)!;
           const variants = item.variants.map(({ key, count }) => `${count} × ${variantName(option.variants?.find((v) => v.key === key), lang)}`);
           const notes = item.notes.map(({ text, count }) => `${count} × ${text}`);
-          sheet.addRow([formatDate(day, lang), group.name, label(option), item.count, variants.join("\n"), notes.join("\n")])
-            .alignment = { vertical: "top", wrapText: true };
+          section.rows.push([formatDate(day, lang), label(option), item.count, variants.join("\n"), notes.join("\n")]);
         }
       }
+    }
+    if (!sections.size) styleHeader(sheet.addRow(headings));
+    for (const section of [...sections.values()].sort((a, b) => comparePackingGroups(a, b, lang))) {
+      const title = sheet.addRow([section.name]);
+      sheet.mergeCells(title.number, 1, title.number, headings.length);
+      title.font = { bold: true, size: 14, color: { argb: BRAND } };
+      title.height = 22;
+      styleHeader(sheet.addRow(headings));
+      for (const values of section.rows) {
+        const row = sheet.addRow(values);
+        row.alignment = { vertical: "top", wrapText: true };
+        row.eachCell((cell) => (cell.border = border));
+      }
+      sheet.addRow([]);
     }
     return wb;
   }

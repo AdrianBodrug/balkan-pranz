@@ -2,18 +2,19 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, Check, CircleAlert, Send, Trash2 } from "lucide-react";
-import type { AppSettings } from "@/lib/settings";
+import type { AppSettings, OrderEmailCopy } from "@/lib/settings";
 import { addDays, formatDate, formatDateTime, formatWeekRange } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
-import { addClosedDay, removeClosedDay, saveDeadline, saveOrderEmail, savePrices, saveWeekOverride, sendOrdersNow, sendTestPush } from "@/app/actions/settings";
-import { LANGS, type Lang } from "@/lib/i18n";
+import { addClosedDay, removeClosedDay, saveDeadline, saveOrderEmail, saveOrderEmailCopy, savePrices, saveWeekOverride, sendOrdersNow, sendTestPush } from "@/app/actions/settings";
+import { LANGS, makeT, type Lang } from "@/lib/i18n";
 import { OptionDot } from "@/components/meal-visual";
 import { btn, Card, inputCls, labelCls } from "@/components/ui";
 
 type Props = {
   settings: AppSettings;
+  canEditEmailCopy: boolean;
   overrides: { weekStart: string; deadline: string }[];
   closed: { date: string; label: string }[];
   weeks: string[];
@@ -41,7 +42,7 @@ function SaveButton({ onClick, pending, done }: { onClick: () => void; pending: 
   );
 }
 
-export function SettingsClient({ settings, overrides, closed, weeks, mail, push }: Props) {
+export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, weeks, mail, push }: Props) {
   const { t, lang } = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -71,6 +72,14 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
   // orders email
   const [mailTo, setMailTo] = useState(settings.orderEmailTo.join(", "));
   const [mailLang, setMailLang] = useState<Lang>(settings.orderEmailLang);
+  const [mailCopyDrafts, setMailCopyDrafts] = useState(settings.orderEmailCopy);
+  const mailCopy = mailCopyDrafts[mailLang] ?? { subject: "", intro: "", footer: "" };
+  const mailDefaults = makeT(mailLang);
+  const [mailCopyStatus, setMailCopyStatus] = useState<"saved" | "error" | null>(null);
+  function editMailCopy(field: keyof OrderEmailCopy, value: string) {
+    setMailCopyDrafts((drafts) => ({ ...drafts, [mailLang]: { ...mailCopy, ...drafts[mailLang], [field]: value } }));
+    setMailCopyStatus(null);
+  }
   const [mailErr, setMailErr] = useState(false);
   const [sendWeek, setSendWeek] = useState(mail.defaultWeek);
   const [sendMsg, setSendMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -196,7 +205,7 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
           </div>
           <div className="w-32">
             <label className={labelCls}>{t("mail.lang")}</label>
-            <select className={inputCls} value={mailLang} onChange={(e) => setMailLang(e.target.value as Lang)}>
+            <select className={inputCls} value={mailLang} onChange={(e) => { setMailLang(e.target.value as Lang); setMailCopyStatus(null); }}>
               {LANGS.map((l) => (
                 <option key={l} value={l}>{l.toUpperCase()}</option>
               ))}
@@ -217,6 +226,35 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
           />
         </div>
         {mailErr && <p className="mt-2 text-sm text-red-600">{t("mail.invalid")}</p>}
+
+        {canEditEmailCopy && (
+          <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900">{t("mail.copyTitle", { lang: mailLang.toUpperCase() })}</h3>
+            <p className="text-xs text-slate-500">{t("mail.copyHint")}</p>
+            <label className="block">
+              <span className={labelCls}>{t("mail.copySubject")}</span>
+              <input className={inputCls} maxLength={200} value={mailCopy.subject}
+                placeholder={mailDefaults("mail.ordersSubject")} onChange={(e) => editMailCopy("subject", e.target.value)} />
+            </label>
+            <label className="block">
+              <span className={labelCls}>{t("mail.copyIntro")}</span>
+              <textarea className={inputCls.replace("h-11", "min-h-24 py-2")} maxLength={2000} value={mailCopy.intro}
+                placeholder={mailDefaults("mail.ordersIntro")} onChange={(e) => editMailCopy("intro", e.target.value)} />
+            </label>
+            <label className="block">
+              <span className={labelCls}>{t("mail.copyFooter")}</span>
+              <textarea className={inputCls.replace("h-11", "min-h-16 py-2")} maxLength={500} value={mailCopy.footer}
+                placeholder={mailDefaults("mail.ordersFooter")} onChange={(e) => editMailCopy("footer", e.target.value)} />
+            </label>
+            <button type="button" className={btn("secondary", "md")} disabled={pending} onClick={() => start(async () => {
+              const result = await saveOrderEmailCopy(mailLang, mailCopy);
+              setMailCopyStatus(result.ok ? "saved" : "error");
+            })}>
+              {t("mail.copySave")}
+            </button>
+            {mailCopyStatus && <p role="status" className="text-sm">{t(mailCopyStatus === "saved" ? "set.saved" : "error")}</p>}
+          </div>
+        )}
 
         <div className="mt-5 border-t border-slate-100 pt-4">
           <p className="mb-2 text-sm text-slate-600">{t("mail.sendNowHint")}</p>

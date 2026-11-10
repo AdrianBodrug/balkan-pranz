@@ -1,12 +1,12 @@
 "use server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { isMonday, isValidDate } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
-import { saveSetting, setWeekDeadline, type AppSettings } from "@/lib/settings";
+import { saveSetting, setWeekDeadline, type AppSettings, type OrderEmailCopy } from "@/lib/settings";
 import { isEmail } from "@/lib/mail";
 import { isLang } from "@/lib/i18n";
 import { sendOrderEmail, sendPreview } from "@/lib/jobs";
@@ -72,6 +72,24 @@ export async function saveOrderEmail(to: string, lang: string) {
   if (list.length > 10 || list.some((x) => !isEmail(x) || x.length > 120) || !isLang(lang)) return { ok: false as const, error: "invalid" as const };
   await saveSetting("orderEmailTo", list);
   await saveSetting("orderEmailLang", lang);
+  revalidatePath("/account");
+  return { ok: true as const };
+}
+
+export async function saveOrderEmailCopy(lang: string, input: OrderEmailCopy) {
+  if ((await getCurrentUser())?.role !== "admin" || !isLang(lang)) return { ok: false as const };
+  if (typeof input?.subject !== "string" || typeof input.intro !== "string" || typeof input.footer !== "string") {
+    return { ok: false as const };
+  }
+  const value = {
+    [lang]: {
+      subject: input.subject.trim().replace(/[\r\n]+/g, " ").slice(0, 200),
+      intro: input.intro.trim().slice(0, 2000),
+      footer: input.footer.trim().slice(0, 500),
+    },
+  };
+  await db.insert(schema.settings).values({ key: "orderEmailCopy", value })
+    .onConflictDoUpdate({ target: schema.settings.key, set: { value: sql`${schema.settings.value} || excluded.value` } });
   revalidatePath("/account");
   return { ok: true as const };
 }

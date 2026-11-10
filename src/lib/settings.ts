@@ -4,6 +4,8 @@ import type { MealOption } from "./db/schema";
 import { addDays, nowLocal } from "./dates";
 import { isLang, type Lang } from "./i18n";
 
+export type OrderEmailCopy = { subject: string; intro: string; footer: string };
+
 export type AppSettings = {
   /** Days before Monday when the week closes (4 = Thursday). */
   deadlineDaysBefore: number;
@@ -15,6 +17,7 @@ export type AppSettings = {
   orderEmailTo: string[];
   /** Language of that email and its Excel file. */
   orderEmailLang: Lang;
+  orderEmailCopy: Partial<Record<Lang, OrderEmailCopy>>;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -23,6 +26,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   prices: { standard: 0, obisnuit: 0, dieta: 0, post: 0 },
   orderEmailTo: [],
   orderEmailLang: "ro",
+  orderEmailCopy: {},
 };
 
 export async function getSettings(): Promise<AppSettings> {
@@ -34,6 +38,7 @@ export async function getSettings(): Promise<AppSettings> {
     ...(typeof map.deadlineTime === "string" && { deadlineTime: map.deadlineTime }),
     prices: { ...DEFAULT_SETTINGS.prices, ...((map.prices as object) ?? {}) },
     ...(Array.isArray(map.orderEmailTo) && { orderEmailTo: map.orderEmailTo as string[] }),
+    orderEmailCopy: (map.orderEmailCopy as AppSettings["orderEmailCopy"]) ?? {},
     ...(isLang(map.orderEmailLang) && { orderEmailLang: map.orderEmailLang }),
   };
 }
