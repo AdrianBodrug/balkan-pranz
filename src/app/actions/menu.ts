@@ -10,8 +10,6 @@ import { isOfferedOn } from "@/lib/meals";
 import { getWeekOptionsMap } from "@/lib/week-options";
 import type { Dish } from "@/lib/db/schema";
 import { sanitizeImage } from "@/lib/images";
-import { logActivity } from "@/lib/activity";
-import { clientIp } from "@/lib/request";
 
 async function menuEditor() {
   const me = await getCurrentUser();
@@ -53,7 +51,6 @@ export async function saveMeal(date: string, option: string, input: MealInput) {
     .insert(schema.meals)
     .values({ date, option, ...values })
     .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set: values });
-  await logActivity({ action: "menu.saved", actor: me, details: { date, option, dishes: dishes.map((d) => d.ro || d.ru) }, ip: await clientIp() });
   revalidate();
   return { ok: true as const };
 }
@@ -79,7 +76,6 @@ export async function uploadMealImage(date: string, option: string, form: FormDa
     .values({ date, option, imageId: id })
     .onConflictDoUpdate({ target: [schema.meals.date, schema.meals.option], set: { imageId: id, updatedAt: new Date() } });
   if (old?.imageId) await db.delete(schema.images).where(eq(schema.images.id, old.imageId));
-  await logActivity({ action: "menu.photo", actor: me, details: { date, option }, ip: await clientIp() });
   revalidate();
   return { ok: true as const, imageId: id };
 }
@@ -97,7 +93,6 @@ export async function removeMealImage(date: string, option: string) {
       .set({ imageId: null })
       .where(and(eq(schema.meals.date, date), eq(schema.meals.option, option)));
     await db.delete(schema.images).where(eq(schema.images.id, row.imageId));
-    await logActivity({ action: "menu.photo_removed", actor: me, details: { date, option }, ip: await clientIp() });
   }
   revalidate();
   return { ok: true as const };
@@ -136,7 +131,6 @@ export async function copyMealToDays(date: string, option: string, toDates: stri
     const oldImage = existing.get(d)?.imageId;
     if (srcImage && oldImage) await db.delete(schema.images).where(eq(schema.images.id, oldImage));
   }
-  await logActivity({ action: "menu.copied", actor: me, details: { date, option, to: targets, ...what }, ip: await clientIp() });
   revalidate();
   return { ok: true as const, count: targets.length };
 }

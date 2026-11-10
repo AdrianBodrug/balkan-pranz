@@ -6,8 +6,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { makeUsername } from "@/lib/usernames";
 import { generatePassword, hashPassword } from "@/lib/passwords";
 import type { Role } from "@/lib/db/schema";
-import { logActivity } from "@/lib/activity";
-import { clientIp } from "@/lib/request";
 import { clearAttemptsForUser } from "@/lib/login-limit";
 
 import { canManage, isStaff, ROLES } from "@/lib/roles";
@@ -20,7 +18,6 @@ async function admin() {
   return me && isStaff(me.role) ? me : null;
 }
 
-const FIELDS = ["firstName", "lastName", "department", "dietNote", "role", "active", "ordersMeals", "username"] as const;
 
 export type UserInput = {
   firstName: string;
@@ -58,11 +55,9 @@ export async function createUser(input: UserInput): Promise<Result> {
   const [dup] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, username));
   if (dup) return { ok: false, error: "emp.exists" };
   const password = generatePassword();
-  const [created] = await db
+  await db
     .insert(schema.users)
-    .values({ ...v, username, passwordHash: await hashPassword(password) })
-    .returning({ id: schema.users.id, firstName: schema.users.firstName, lastName: schema.users.lastName });
-  await logActivity({ action: "user.created", actor: me, target: created, details: { username, role: v.role }, ip: await clientIp() });
+    .values({ ...v, username, passwordHash: await hashPassword(password) });
   revalidatePath("/admin", "layout");
   return { ok: true, username, password };
 }
@@ -89,16 +84,10 @@ export async function updateUser(id: number, input: UserInput): Promise<Result> 
     .from(schema.users)
     .where(and(eq(schema.users.username, username), ne(schema.users.id, id)));
   if (dup) return { ok: false, error: "emp.exists" };
-  const next = { ...v, username };
-  const changed = Object.fromEntries(
-    FIELDS.filter((f) => (old[f] ?? null) !== (next[f] ?? null)).map((f) => [f, { from: old[f] ?? null, to: next[f] ?? null }]),
-  );
   await db
     .update(schema.users)
     .set({ ...v, username, ...(v.active ? {} : { tokenVersion: sql`${schema.users.tokenVersion} + 1` }) })
     .where(eq(schema.users.id, id));
-  if (Object.keys(changed).length)
-    await logActivity({ action: "user.updated", actor: me, target: { id, ...v }, details: { changed }, ip: await clientIp() });
   revalidatePath("/admin", "layout");
   if (old.department !== v.department) {
     revalidatePath("/account");
@@ -124,9 +113,8 @@ export async function resetPassword(id: number): Promise<Result> {
       tokenVersion: sql`${schema.users.tokenVersion} + 1`,
     })
     .where(eq(schema.users.id, id))
-    .returning({ id: schema.users.id, username: schema.users.username, firstName: schema.users.firstName, lastName: schema.users.lastName });
+    .returning({ id: schema.users.id, username: schema.users.username });
   if (!u) return { ok: false, error: "error" };
   await clearAttemptsForUser(u.username);
-  await logActivity({ action: "user.password_reset", actor: me, target: u, ip: await clientIp() });
   return { ok: true, username: u.username, password };
 }

@@ -14,7 +14,6 @@ Live: **https://balkan-lunch-app.vercel.app** (Vercel project `balkan-lunch-app`
   - monthly reports with Excel export
   - employee management: add, edit, assign departments, reset passwords and onboarding credential sheets
   - the menu editor
-  - the activity log
   - settings: deadline, closed days, per-week deadline overrides and meal prices
 
   Accounting can create employee and catering accounts only.
@@ -51,7 +50,6 @@ The interface is in Romanian, Russian and English. Language and light/dark theme
   - employees and catering: 30s, 1m, 2m, 5m, 10m, 15m, then 30m
   - accounting and the administrator: 1m, 2m, 5m, 10m, 15m, then doubling up to 24h
 - Uploaded photos are re-encoded on the server: metadata is stripped, size is capped at 1600px, and anything that isn't an image is rejected.
-- The activity log records sign-ins, account changes, order edits, menu changes and exports. It is kept for one year.
 
 ## Tech
 

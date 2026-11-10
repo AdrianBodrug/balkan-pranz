@@ -37,7 +37,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 | Role | What it is | Access |
 | --- | --- | --- |
 | `employee` | Normal staff | Prânzul meu (order), Cont |
-| `accounting` | Accounting (login `contabilitate`) | Everything staff: Prezentare, Meniu, Angajați, Rapoarte, Setări, Jurnal; can manage **employee + caterer** accounts only |
+| `accounting` | Accounting (login `contabilitate`) | Everything staff: Prezentare, Meniu, Angajați, Rapoarte, Setări; can manage **employee + caterer** accounts only |
 | `admin` | Backup super-user (login `administrator`) | Everything accounting has, plus manages accounting/admin accounts |
 | `caterer` | Catering company (login `catering`) | Comenzi (orders) + Meniu, Cont |
 
@@ -60,7 +60,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 - **menu_templates**: name and `data` jsonb `{ options | null, meals[] }`. Images are copied, never shared.
 - **push_subscriptions**: endpoint, userId, keys, lang.
 - **settings**: key/value jsonb. Holds the deadline, prices, `orderEmailTo`/`orderEmailLang`, `holidaysSeeded`, and `sent:reminder:<week>` / `sent:orders:<week>` markers.
-- **activity_log**: who/what/when, kept 1 year.
+- **activity_log**: legacy table for previously recorded activity.
 - **login_attempts**: lockout counters.
 
 ## 6. Features (current state)
@@ -99,7 +99,6 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
   - Onboarding sheet: Excel with new passwords for everyone who never signed in.
 - **Rapoarte**: monthly lunches/absences/cost per person, with guests as one row; Excel export. On phones it's a list.
 - **Setări:** default deadline, per-week deadline, days without lunch (Moldovan holidays added automatically), orders email (addresses, language, **Trimite acum**), **Notificări → Trimite test** (sends the real reminder or a thank-you), and prices.
-- **Jurnal de activitate**: everything logged, filterable.
 
 **Catering**
 
@@ -140,7 +139,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
 
 - `src/app/(app)/order/` — employee order page (`order-week.tsx` is the big client component).
 - `src/app/(app)/account/` — Cont page (profile, diet note, password section, logout confirm).
-- `src/app/(app)/admin/` — Prezentare (`admin-week.tsx`, `guests-panel.tsx`); also `employees/`, `reports/`, `settings/`, `activity/` (`describe.ts` formats log lines), and `menu/`.
+- `src/app/(app)/admin/` — Prezentare (`admin-week.tsx`, `guests-panel.tsx`); also `employees/`, `reports/`, `settings/`, and `menu/`.
 - `src/app/(app)/catering/` — orders page and menu.
 - `src/app/actions/` — server actions: session, orders, menu, options, templates, guests, users, settings, push.
 - `src/app/api/` — `export/{week,month,credentials}`, `images/[id]`, `cron/{reminders,orders}`.
@@ -148,7 +147,7 @@ Other docs in the repo: [README.md](README.md) (setup, deploy, scripts) and [HOW
   - `app-nav` (header + bottom tabs), `menu-page`/`menu-tabs`/`menu-editor`, `week-options-panel`, `variants-editor`, `templates-panel`
   - `day-counts` (totals table), `day-names` (catering day list), `reminders` (push UI), `ui` (btn/Card/input styles), `logo`, `meal-visual`, `week-nav`
 - `src/lib/`:
-  - `auth`, `roles`, `login-limit`, `activity`, `data` (menus/orders/eaters), `reports` (summaries, Excel, count columns), `jobs` (reminders/email), `push`, `mail`, `holidays`, `week-options`, `option-data`
+  - `auth`, `roles`, `login-limit`, `data` (menus/orders/eaters), `reports` (summaries, Excel, count columns), `jobs` (reminders/email), `push`, `mail`, `holidays`, `week-options`, `option-data`
   - `meals` (option names/colours), `variants`, `guests`, `settings`, `dates`, `images`, `offline-queue`, `i18n/`
 - `scripts/` — `build-migrate` (runs at build), `migrate`, `bootstrap` (first-deploy accounts), `seed` (local), `data` (51 employees + role accounts), `reset-password`, `import-paper` and `paper/2026-11-09.ts`, `make-icons`.
 - `public/` — `sw.js`, manifests, `offline.html`, `brand/` (logo SVGs, `app-icon.png`), `icons/`.

@@ -74,7 +74,7 @@ Below the meals there are small tiles such as **Pâine** (bread) and **Cafea** (
 
 ## Accounting (Contabilitate)
 
-Accounting runs the week: they see who chose what, fix mistakes, manage people and send the orders. On phones the menu is at the bottom. On a computer it's at the top: **Prezentare, Meniu, Angajați, Rapoarte**, plus the history and settings icons.
+Accounting runs the week: they see who chose what, fix mistakes, manage people and send the orders. On phones the menu is at the bottom. On a computer it's at the top: **Prezentare, Meniu, Angajați, Rapoarte**, plus the settings icon.
 
 **Prezentare (weekly overview)**
 
@@ -115,8 +115,6 @@ Per person: lunches by option, absences and cost (from the prices in Settings or
 - **Comenzi pe email**: the caterer's address (or several, separated by commas) and the language. The orders go out automatically after the deadline (around 17:00–18:00). **Trimite acum** sends a week again, e.g. after late changes.
 - **Notificări → Trimite test**: sends someone the notification they would get now, to check reminders reach their phone.
 - **Prețuri pe prânz**: prices for the monthly cost report.
-
-**Jurnal de activitate (history icon):** who did what and when (sign-ins, choice changes, menu and account changes, downloads, emails), kept for one year. Filter by type or search a name.
 
 Accounting and administrator sign-ins last **one day**; sign in again each day.
 

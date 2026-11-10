@@ -10,8 +10,6 @@ import { addDays, isMonday, weekdayIndex, workDays } from "@/lib/dates";
 import { isBuiltin, isOfferedOn } from "@/lib/meals";
 import { ensureCustomized, getWeekOptions } from "@/lib/week-options";
 import { optionUsage, purgeOptions } from "@/lib/option-data";
-import { logActivity } from "@/lib/activity";
-import { clientIp } from "@/lib/request";
 
 type Res = { ok: true; meals?: number } | { ok: false; error: "forbidden" | "invalid" | "nameRequired" | "empty" };
 
@@ -59,7 +57,6 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
   for (const m of kept)
     data.meals.push({ weekday: weekdayIndex(m.date), option: m.option, dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, imageId: await copyImage(m.imageId) });
   await db.insert(schema.menuTemplates).values({ name: clean, data, createdBy: me.id });
-  await logActivity({ action: "menu.template_saved", actor: me, details: { name: clean, weekStart, meals: kept.length }, ip: await clientIp() });
   revalidate();
   return { ok: true, meals: kept.length };
 }
@@ -78,7 +75,6 @@ export async function applyTemplate(id: number, weekStarts: string[]): Promise<R
   if (!tpl) return { ok: false, error: "invalid" };
   let total = 0;
   for (const w of weeks) total += await applyToWeek(tpl.data, w);
-  await logActivity({ action: "menu.template_applied", actor: me, details: { name: tpl.name, weekStart: weeks[0], weeks, meals: total }, ip: await clientIp() });
   revalidate();
   return { ok: true, meals: total, weeks: weeks.length };
 }
@@ -140,7 +136,6 @@ export async function deleteTemplate(id: number): Promise<Res> {
   if (!tpl) return { ok: false, error: "invalid" };
   const imgs = tpl.data.meals.map((m) => m.imageId).filter((x): x is string => !!x);
   if (imgs.length) await db.delete(schema.images).where(inArray(schema.images.id, imgs));
-  await logActivity({ action: "menu.template_deleted", actor: me, details: { name: tpl.name }, ip: await clientIp() });
   revalidate();
   return { ok: true };
 }

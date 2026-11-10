@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, History, Settings } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
@@ -81,16 +81,11 @@ export default async function AccountPage() {
 
       {isStaff(me.role) && (
         <Group title={t("account.groupAdmin")}>
-          {[
-            { href: "/admin/settings", icon: Settings, label: t("nav.settings") },
-            { href: "/admin/activity", icon: History, label: t("nav.activity") },
-          ].map((l) => (
-            <Link key={l.href} href={l.href} className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              <l.icon className="size-5 text-slate-400" />
-              <span className="flex-1">{l.label}</span>
-              <ChevronRight className="size-4 text-slate-400" />
-            </Link>
-          ))}
+          <Link href="/admin/settings" className="flex items-center gap-3 p-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Settings className="size-5 text-slate-400" />
+            <span className="flex-1">{t("nav.settings")}</span>
+            <ChevronRight className="size-4 text-slate-400" />
+          </Link>
         </Group>
       )}
 

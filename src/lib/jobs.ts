@@ -9,7 +9,6 @@ import { ABSENT, isOfferedOn, optionName } from "./meals";
 import { isLang, makeT, type Lang } from "./i18n";
 import { sendPush, pushConfigured } from "./push";
 import { mailConfigured, sendMail } from "./mail";
-import { logActivity } from "./activity";
 import { ensureHolidays } from "./holidays";
 
 const HOUR = 3600_000;
@@ -97,14 +96,13 @@ export async function runReminders(now = new Date()) {
     // Only people with at least one empty day get a reminder; everyone else is left alone.
     const devices = await sendPush([...missing.keys()], (lang) => reminderMessage(s.weekStart, s.deadline, lang));
     await setMarker(key, s.deadline);
-    await logActivity({ action: "notify.reminders", actorLabel: "Sistem", details: { week: s.weekStart, people: missing.size, devices } });
     out.push({ week: s.weekStart, people: missing.size, devices });
   }
   return { sent: out };
 }
 
 /** Builds and sends the week's orders (summary in the email body + the Excel file). */
-export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?: Lang; actor?: { id: number; firstName: string; lastName: string } } = {}) {
+export async function sendOrderEmail(week: string, opts: { to?: string[]; lang?: Lang } = {}) {
   const settings = await getSettings();
   const to = opts.to ?? settings.orderEmailTo;
   const lang = opts.lang ?? settings.orderEmailLang;
@@ -168,12 +166,6 @@ ${notesHtml}
   });
   // Remember it, so the automatic send doesn't repeat what was just sent by hand.
   await setMarker(`sent:orders:${week}`, (await getWeekStatuses([week], settings)).get(week)!.deadline);
-  await logActivity({
-    action: "notify.orders_email",
-    actor: opts.actor,
-    actorLabel: opts.actor ? undefined : "Sistem",
-    details: { week, to, meals: grand },
-  });
   return { to, meals: grand };
 }
 

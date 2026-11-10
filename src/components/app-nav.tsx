@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
-  History,
   UserRound,
   Users,
   UtensilsCrossed,
@@ -80,16 +79,6 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
               ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            {isStaff(role) && (
-              <Link
-                href="/admin/activity"
-                aria-label={t("nav.activity")}
-                title={t("nav.activity")}
-                className={`flex size-9 items-center justify-center rounded-lg ${path.startsWith("/admin/activity") ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100"}`}
-              >
-                <History className="size-5" />
-              </Link>
-            )}
             {isStaff(role) && (
               <Link
                 href="/admin/settings"

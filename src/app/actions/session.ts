@@ -11,7 +11,6 @@ import { isLang } from "@/lib/i18n";
 import { LANG_COOKIE } from "@/lib/i18n/server";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { clientIp } from "@/lib/request";
-import { logActivity } from "@/lib/activity";
 import { orderedRestrictions } from "@/lib/diet";
 import { attemptKey, clearAttempts, lockRemaining, recordFailure, tierFor } from "@/lib/login-limit";
 
@@ -35,25 +34,16 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
 
   if (!ok) {
     const lockMs = await recordFailure(key, tierFor(u?.role));
-    await logActivity({
-      action: lockMs ? "auth.locked" : "auth.login_failed",
-      target: u ?? null,
-      details: { username, ...(lockMs && { lockSeconds: lockMs / 1000 }) },
-      ip,
-    });
     return lockMs ? { error: "login.lockedFor", wait: Math.ceil(lockMs / 1000) } : { error: "login.invalid" };
   }
 
   await clearAttempts(key);
   await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, u.id));
-  await logActivity({ action: "auth.login", actor: u, ip });
   await createSession(u.id, u.tokenVersion, u.role);
   redirect(homeFor(u.role));
 }
 
 export async function logout() {
-  const me = await getCurrentUser();
-  if (me) await logActivity({ action: "auth.logout", actor: me, ip: await clientIp() });
   await destroySession();
   redirect("/login");
 }
@@ -90,7 +80,6 @@ export async function changePassword(_prev: FormState, form: FormData): Promise<
     .where(eq(schema.users.id, me.id))
     .returning({ v: schema.users.tokenVersion });
   await createSession(me.id, updated.v, me.role); // other devices are signed out, this one stays in
-  await logActivity({ action: "auth.password_changed", actor: me, ip: await clientIp() });
   return { ok: true, message: "account.passwordChanged" };
 }
 
@@ -111,13 +100,6 @@ export async function saveMyDietRestrictions(restrictions: string[], replaceLega
       dietRestrictions: next.length ? next : null,
       ...(replaceLegacy === true ? { dietNote: null } : {}),
     }).where(eq(schema.users.id, me.id));
-    await logActivity({
-      action: "user.updated",
-      actor: me,
-      target: me,
-      details: { changed: { dietNote: { from: [old.dietNote, ...previous].filter(Boolean).join(", "), to: [replaceLegacy === true ? null : old.dietNote, ...next].filter(Boolean).join(", ") } } },
-      ip: await clientIp(),
-    });
   }
   for (const path of ["/account", "/admin", "/admin/employees", "/catering"]) revalidatePath(path);
   return { ok: true };

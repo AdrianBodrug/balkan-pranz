@@ -6,8 +6,6 @@ import { isStaff } from "@/lib/roles";
 import { generatePassword, hashPassword } from "@/lib/passwords";
 import { xlsxResponse } from "@/lib/reports";
 import { todayLocal } from "@/lib/dates";
-import { logActivity } from "@/lib/activity";
-import { clientIp } from "@/lib/request";
 import { clearAttemptsForUser } from "@/lib/login-limit";
 
 /**
@@ -45,12 +43,6 @@ export async function POST(req: Request) {
     ws.addRow([`${u.lastName} ${u.firstName}`.trim(), u.username, pw]);
     await clearAttemptsForUser(u.username);
   }
-  await logActivity({
-    action: "user.credentials_sheet",
-    actor: me,
-    details: { count: users.filter((u) => u.id !== me.id).length },
-    ip: await clientIp(),
-  });
   ws.getColumn(1).width = 30;
   ws.getColumn(2).width = 28;
   ws.getColumn(3).width = 20;

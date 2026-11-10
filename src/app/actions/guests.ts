@@ -7,8 +7,6 @@ import { isStaff } from "@/lib/roles";
 import { isValidDate, mondayOf, weekdayIndex } from "@/lib/dates";
 import { isOfferedOn } from "@/lib/meals";
 import { getWeekOptionsMap } from "@/lib/week-options";
-import { logActivity } from "@/lib/activity";
-import { clientIp } from "@/lib/request";
 import { ensureHolidays } from "@/lib/holidays";
 
 export type GuestInput = { date: string; name: string; choice: string; quantity: number; note: string };
@@ -40,13 +38,6 @@ export async function addGuestMeal(input: GuestInput): Promise<Res> {
   const [closed] = await db.select().from(schema.closedDays).where(eq(schema.closedDays.date, date));
   if (closed) return { ok: false, error: "closed" };
   await db.insert(schema.guestMeals).values({ date, name, choice: input.choice, quantity, note, createdBy: me.id });
-  const o = opts.find((x) => x.key === input.choice)!;
-  await logActivity({
-    action: "order.guest_added",
-    actor: me,
-    details: { date, name, quantity, choice: input.choice, labels: { [input.choice]: o.nameRo || o.nameRu || o.nameEn || input.choice } },
-    ip: await clientIp(),
-  });
   revalidate();
   return { ok: true };
 }
@@ -54,8 +45,7 @@ export async function addGuestMeal(input: GuestInput): Promise<Res> {
 export async function removeGuestMeal(id: number): Promise<Res> {
   const me = await staff();
   if (!me) return { ok: false, error: "forbidden" };
-  const [g] = await db.delete(schema.guestMeals).where(eq(schema.guestMeals.id, Number(id))).returning();
-  if (g) await logActivity({ action: "order.guest_removed", actor: me, details: { date: g.date, name: g.name, quantity: g.quantity, choice: g.choice }, ip: await clientIp() });
+  await db.delete(schema.guestMeals).where(eq(schema.guestMeals.id, Number(id)));
   revalidate();
   return { ok: true };
 }

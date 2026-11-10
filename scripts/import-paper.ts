@@ -14,7 +14,6 @@ import type { Choice } from "../src/lib/db/schema";
 import { makeUsername } from "../src/lib/usernames";
 import { workDays } from "../src/lib/dates";
 import { MEAL_OPTIONS } from "../src/lib/meals";
-import { logActivity } from "../src/lib/activity";
 import { getWeekOptions } from "../src/lib/week-options";
 import { DEMO_MENU, DEMO_WEEK } from "./data";
 import { NOTES, ROWS, WEEK } from "./paper/2026-11-09";
@@ -109,12 +108,6 @@ async function main() {
     if (menuRows.length) await tx.insert(schema.meals).values(menuRows).onConflictDoNothing();
   });
   menuAdded = menuRows.length;
-  await logActivity({
-    action: "order.imported",
-    actorLabel: "Import din formularul de hârtie",
-    details: { week: WEEK, count: writes.length, menu: menuAdded },
-    ip: "cli",
-  });
   console.log(`\nDone: ${writes.length} choices imported${menuAdded ? `, ${menuAdded} menu entries added` : ""}.\n`);
   process.exit(0);
 }

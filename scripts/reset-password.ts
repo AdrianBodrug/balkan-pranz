@@ -10,7 +10,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, dbKind, schema } from "../src/lib/db";
 import { generatePassword, hashPassword } from "../src/lib/passwords";
-import { logActivity } from "../src/lib/activity";
 import { clearAttemptsForUser } from "../src/lib/login-limit";
 
 async function main() {
@@ -48,7 +47,6 @@ async function main() {
   }
 
   await clearAttemptsForUser(u.username);
-  await logActivity({ action: "user.password_reset", actorLabel: "Terminal (npm run user:reset)", target: u, ip: "cli" });
 
   const where = dbKind() === "postgres" ? "live database" : "LOCAL dev database (DATABASE_URL not set)";
   console.log(`\nNew password for ${u.username} (${where}):\n\n    ${password}\n`);
