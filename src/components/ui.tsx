@@ -4,7 +4,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "destructive";
 const base =
   "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none select-none";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm",
+  primary: "bg-brand text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm dark:hover:bg-[#655e54] dark:active:bg-[#4e4942]",
   secondary: "bg-card text-slate-800 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 active:bg-slate-100",
   ghost: "text-slate-600 hover:bg-slate-100 active:bg-slate-200",
   danger: "bg-card text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50",

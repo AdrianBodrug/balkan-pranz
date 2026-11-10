@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, Settings, Utensils } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
@@ -73,9 +73,16 @@ export default async function AccountPage() {
 
       {me.ordersMeals && (
         <Group title={t("account.groupKitchen")}>
-          <div className="p-4">
-            <DietNoteForm initial={info?.dietRestrictions ?? []} legacyNote={info?.dietNote ?? null} />
-          </div>
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+              <Utensils className="size-5 shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="flex-1">{t("diet.label")}</span>
+              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="border-t border-slate-100 p-4">
+              <DietNoteForm initial={info?.dietRestrictions ?? []} legacyNote={info?.dietNote ?? null} />
+            </div>
+          </details>
         </Group>
       )}
 

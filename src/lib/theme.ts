@@ -12,4 +12,4 @@ export async function getTheme(): Promise<Theme> {
 }
 
 /** Browser/status-bar colour and home-screen tile background per theme. */
-export const THEME_COLOR: Record<Theme, string> = { light: "#ffffff", dark: "#0a1222" };
+export const THEME_COLOR: Record<Theme, string> = { light: "#ffffff", dark: "#191816" };

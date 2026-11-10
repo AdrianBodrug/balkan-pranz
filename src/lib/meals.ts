@@ -64,11 +64,20 @@ export function optionName(o: Pick<WeekOption, "key" | "nameRo" | "nameRu" | "na
  */
 export type OptionStyle = { dot: string; chip: string; tile: string; solid: string; pale: string; tick: string; badge: string; ring: string };
 const BUILTIN_STYLE: Record<BuiltinKey | "absent", OptionStyle> = {
-  standard: { dot: "bg-brand", chip: "bg-brand-50 text-brand-700 ring-brand-200", tile: "from-brand-50 to-sky-100 text-brand-600", solid: "bg-brand", pale: "[--meal-pale:var(--color-brand-50)]", tick: "text-brand", badge: "bg-[#073b88] text-[#eef3fb]", ring: "ring-brand" },
+  standard: {
+    dot: "bg-brand dark:bg-[#78a5f0]",
+    chip: "bg-brand-50 text-brand-700 ring-brand-200 dark:bg-[#222d42] dark:text-[#c3d7fa] dark:ring-[#425f91]",
+    tile: "from-brand-50 to-sky-100 text-brand-600 dark:from-[#222d42] dark:to-[#2c3e5c] dark:text-[#9bbbf4]",
+    solid: "bg-brand dark:bg-[#245bb2]",
+    pale: "[--meal-pale:var(--color-brand-50)] dark:[--meal-pale:#eef3fb]",
+    tick: "text-brand-600 dark:text-[#17458e]",
+    badge: "bg-[#073b88] text-[#eef3fb] dark:bg-[#245bb2]",
+    ring: "ring-brand dark:ring-[#78a5f0]",
+  },
   obisnuit: { dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800 ring-amber-200", tile: "from-amber-50 to-orange-100 text-amber-600", solid: "bg-amber-500 dark:bg-[#d97706]", pale: "[--meal-pale:var(--color-amber-50)]", tick: "text-amber-600", badge: "bg-[#92400e] text-[#fffbeb]", ring: "ring-amber-500 dark:ring-[#d97706]" },
   dieta: { dot: "bg-teal-500", chip: "bg-teal-50 text-teal-800 ring-teal-200", tile: "from-teal-50 to-emerald-100 text-teal-600", solid: "bg-teal-600 dark:bg-[#0d9488]", pale: "[--meal-pale:var(--color-teal-50)]", tick: "text-teal-700", badge: "bg-[#115e59] text-[#f0fdfa]", ring: "ring-teal-600 dark:ring-[#0d9488]" },
   post: { dot: "bg-lime-600", chip: "bg-lime-50 text-lime-800 ring-lime-200", tile: "from-lime-50 to-green-100 text-lime-700", solid: "bg-lime-600 dark:bg-[#65a30d]", pale: "[--meal-pale:var(--color-lime-50)]", tick: "text-lime-700", badge: "bg-[#3f6212] text-[#f7fee7]", ring: "ring-lime-600 dark:ring-[#65a30d]" },
-  absent: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-200", tile: "from-slate-50 to-slate-100 text-slate-500", solid: "bg-slate-500 dark:bg-[#475569]", pale: "[--meal-pale:var(--color-slate-100)]", tick: "text-slate-600", badge: "bg-[#475569] text-[#f1f5f9]", ring: "ring-slate-500 dark:ring-[#475569]" },
+  absent: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-600 ring-slate-200", tile: "from-slate-50 to-slate-100 text-slate-500", solid: "bg-slate-500 dark:bg-[#55514b]", pale: "[--meal-pale:var(--color-slate-100)] dark:[--meal-pale:#ebe7e0]", tick: "text-slate-600 dark:text-[#55514b]", badge: "bg-[#475569] text-[#f1f5f9] dark:bg-[#55514b] dark:text-[#ebe7e0]", ring: "ring-slate-500 dark:ring-[#55514b]" },
 };
 // Literal class names so Tailwind generates them.
 const EXTRA_STYLES: OptionStyle[] = [

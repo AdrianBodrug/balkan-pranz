@@ -37,7 +37,7 @@ export function DietNoteForm({ initial, legacyNote }: { initial: string[]; legac
       });
     }}>
       <fieldset disabled={pending}>
-        <legend className="mb-2 text-sm font-medium text-slate-700">{t("diet.label")}</legend>
+        <legend className="sr-only">{t("diet.label")}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {DIET_RESTRICTIONS.map((restriction) => (
             <label key={restriction} className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
