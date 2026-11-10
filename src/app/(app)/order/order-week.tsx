@@ -548,7 +548,8 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
       </div>
 
       {/* Day navigation and weekly actions */}
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+      <aside className="relative space-y-3 lg:sticky lg:top-20 lg:self-start">
+        {open && !day.closed && <hr className="absolute inset-x-0 -top-2.5 border-slate-300 lg:hidden" />}
         {weekNav && <div className="hidden lg:block">{weekNav}</div>}
         <Card className={open ? "p-4" : "hidden p-4 lg:block"}>
           {/* Wide screens only: the days, also used to switch day (phones use the tabs at the top instead). */}
