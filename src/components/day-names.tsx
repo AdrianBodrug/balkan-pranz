@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, Printer, TriangleAlert } from "lucide-react";
+import { Printer, TriangleAlert } from "lucide-react";
 import type { WeekSummary, packingGroups } from "@/lib/reports";
 import { formatDate, todayLocal } from "@/lib/dates";
 import { optionName, variantName } from "@/lib/meals";
@@ -53,18 +53,15 @@ export function DayPacking({ days, closed, options, groupsByDay }: Props) {
         {!closed[day] && (
           <div className="flex flex-wrap items-center gap-2">
             {groups.length > 0 && (
-              <div className="relative max-w-full">
-                <select
-                  aria-label={t("emp.department")}
-                  className={btn("secondary", "sm", "max-w-full cursor-pointer appearance-none pr-9")}
-                  value={selectedGroup?.key ?? ""}
-                  onChange={(e) => setGroupFilter(e.target.value)}
-                >
-                  <option value="">{t("dept.all")}</option>
-                  {groups.map((group) => <option key={group.key} value={group.key}>{group.name}</option>)}
-                </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-slate-500" />
-              </div>
+              <select
+                aria-label={t("emp.department")}
+                className={btn("secondary", "sm", "max-w-full cursor-pointer")}
+                value={selectedGroup?.key ?? ""}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              >
+                <option value="">{t("dept.all")}</option>
+                {groups.map((group) => <option key={group.key} value={group.key}>{group.name}</option>)}
+              </select>
             )}
             <button type="button" className={btn("secondary", "sm")} onClick={() => window.print()}>
               <Printer className="size-4" /> {t("cat.printDay")}

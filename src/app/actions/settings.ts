@@ -34,7 +34,7 @@ export async function savePrices(prices: AppSettings["prices"]) {
   ) as AppSettings["prices"];
   await saveSetting("prices", clean);
   revalidatePath("/admin", "layout");
-  revalidatePath("/account");
+  revalidatePath("/admin/settings");
   return { ok: true };
 }
 
@@ -65,14 +65,15 @@ export async function removeClosedDay(date: string) {
   return { ok: true };
 }
 
-/** Who receives the orders email. `to` is a comma/space/newline separated list. */
-export async function saveOrderEmail(to: string, lang: string) {
+/** Who receives the orders email. */
+export async function saveOrderEmail(to: string[], lang: string) {
   await guard();
-  const list = [...new Set(String(to).split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  if (!Array.isArray(to) || to.some((address) => typeof address !== "string")) return { ok: false as const, error: "invalid" as const };
+  const list = [...new Set(to.map((address) => address.trim().toLowerCase()).filter(Boolean))];
   if (list.length > 10 || list.some((x) => !isEmail(x) || x.length > 120) || !isLang(lang)) return { ok: false as const, error: "invalid" as const };
   await saveSetting("orderEmailTo", list);
   await saveSetting("orderEmailLang", lang);
-  revalidatePath("/account");
+  revalidatePath("/admin/settings");
   return { ok: true as const };
 }
 
@@ -90,7 +91,7 @@ export async function saveOrderEmailCopy(lang: string, input: OrderEmailCopy) {
   };
   await db.insert(schema.settings).values({ key: "orderEmailCopy", value })
     .onConflictDoUpdate({ target: schema.settings.key, set: { value: sql`${schema.settings.value} || excluded.value` } });
-  revalidatePath("/account");
+  revalidatePath("/admin/settings");
   return { ok: true as const };
 }
 
@@ -100,7 +101,7 @@ export async function sendOrdersNow(weekStart: string) {
   if (!isMonday(weekStart)) return { ok: false as const, error: "invalid" };
   try {
     const r = await sendOrderEmail(weekStart);
-    revalidatePath("/account");
+    revalidatePath("/admin/settings");
     return { ok: true as const, to: r.to };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";

@@ -1,7 +1,7 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, Check, CircleAlert, Send, Trash2 } from "lucide-react";
+import { BellRing, Check, ChevronDown, CircleAlert, Plus, Send, Trash2 } from "lucide-react";
 import type { AppSettings, OrderEmailCopy } from "@/lib/settings";
 import { addDays, formatDate, formatDateTime, formatWeekRange } from "@/lib/dates";
 import { MEAL_OPTIONS } from "@/lib/meals";
@@ -24,10 +24,17 @@ type Props = {
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <Card className="p-4 sm:p-5">
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      {hint && <p className="mt-0.5 text-sm text-slate-500">{hint}</p>}
-      <div className="mt-4">{children}</div>
+    <Card className="overflow-hidden">
+      <details className="group/settings-section">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus-visible:outline-offset-[-3px] sm:px-5 [&::-webkit-details-marker]:hidden">
+          {title}
+          <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open/settings-section:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="border-t border-slate-100 p-4 sm:p-5">
+          {hint && <p className="mb-4 text-sm text-slate-500">{hint}</p>}
+          {children}
+        </div>
+      </details>
     </Card>
   );
 }
@@ -70,7 +77,11 @@ export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, 
   const [cDate, setCDate] = useState("");
   const [cLabel, setCLabel] = useState("");
   // orders email
-  const [mailTo, setMailTo] = useState(settings.orderEmailTo.join(", "));
+  const [mailTo, setMailTo] = useState(() =>
+    (settings.orderEmailTo.length ? settings.orderEmailTo : [""]).map((value, id) => ({ id, value })),
+  );
+  const nextRecipientId = useRef(mailTo.length);
+  const recipientToFocus = useRef<number | null>(null);
   const [mailLang, setMailLang] = useState<Lang>(settings.orderEmailLang);
   const [mailCopyDrafts, setMailCopyDrafts] = useState(settings.orderEmailCopy);
   const mailCopy = mailCopyDrafts[mailLang] ?? { subject: "", intro: "", footer: "" };
@@ -89,7 +100,7 @@ export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, 
   const [pushMsg, setPushMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <Section title={t("set.deadline")} hint={t("set.deadlineHint")}>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-40 flex-1">
@@ -190,19 +201,59 @@ export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, 
             <CircleAlert className="mt-0.5 size-4 shrink-0" /> {t("mail.notConfigured")}
           </p>
         )}
+        <fieldset className="mb-4 min-w-0 space-y-2">
+          <legend className={labelCls}>{t("mail.to")}</legend>
+          {mailTo.map(({ id, value }, index) => (
+            <div key={id} className="flex items-center gap-2">
+              <input
+                ref={(input) => {
+                  if (input && recipientToFocus.current === id) {
+                    input.focus();
+                    recipientToFocus.current = null;
+                  }
+                }}
+                className={`${inputCls} min-w-0 flex-1`}
+                type="email"
+                autoComplete="off"
+                aria-label={t("mail.recipient", { n: index + 1 })}
+                placeholder="catering@example.md"
+                value={value}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setMailTo((rows) => rows.map((row) => row.id === id ? { ...row, value } : row));
+                  setMailErr(false);
+                }}
+              />
+              {mailTo.length > 1 && (
+                <button
+                  type="button"
+                  className={btn("ghost", "md", "size-11 shrink-0 px-0")}
+                  aria-label={`${t("set.remove")} · ${t("mail.recipient", { n: index + 1 })}`}
+                  onClick={() => {
+                    recipientToFocus.current = (mailTo[index + 1] ?? mailTo[index - 1]).id;
+                    setMailTo((rows) => rows.filter((row) => row.id !== id));
+                    setMailErr(false);
+                  }}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ))}
+          <button
+            type="button"
+            className={btn("secondary", "sm")}
+            disabled={mailTo.length >= 10}
+            onClick={() => {
+              const id = nextRecipientId.current++;
+              recipientToFocus.current = id;
+              setMailTo((rows) => [...rows, { id, value: "" }]);
+            }}
+          >
+            <Plus className="size-4" aria-hidden="true" /> {t("mail.addRecipient")}
+          </button>
+        </fieldset>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 basis-60">
-            <label className={labelCls}>{t("mail.to")}</label>
-            <input
-              className={inputCls}
-              type="text"
-              inputMode="email"
-              autoComplete="off"
-              placeholder="catering@example.md"
-              value={mailTo}
-              onChange={(e) => { setMailTo(e.target.value); setMailErr(false); }}
-            />
-          </div>
           <div className="w-32">
             <label className={labelCls}>{t("mail.lang")}</label>
             <select className={inputCls} value={mailLang} onChange={(e) => { setMailLang(e.target.value as Lang); setMailCopyStatus(null); }}>
@@ -216,7 +267,7 @@ export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, 
             done={done === "mail"}
             onClick={() =>
               start(async () => {
-                const r = await saveOrderEmail(mailTo, mailLang);
+                const r = await saveOrderEmail(mailTo.map(({ value }) => value), mailLang);
                 if (!r.ok) return setMailErr(true);
                 setDone("mail");
                 router.refresh();
@@ -225,7 +276,7 @@ export function SettingsClient({ settings, canEditEmailCopy, overrides, closed, 
             }
           />
         </div>
-        {mailErr && <p className="mt-2 text-sm text-red-600">{t("mail.invalid")}</p>}
+        {mailErr && <p role="alert" className="mt-2 text-sm text-red-600">{t("mail.invalid")}</p>}
 
         {canEditEmailCopy && (
           <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">

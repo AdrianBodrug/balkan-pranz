@@ -135,7 +135,6 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
     });
   };
 
-  const selectCls = `${inputCls} pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat`;
 
   return (
     <div className="space-y-4">
@@ -151,32 +150,32 @@ export function EmployeesClient({ users, meId, meRole }: { users: U[]; meId: num
 
       {/* Filters */}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:items-center">
-        <select className={selectCls} value={roleF} onChange={(e) => setRoleF(e.target.value as Role | "all")} aria-label={t("emp.role")}>
+        <select className={inputCls} value={roleF} onChange={(e) => setRoleF(e.target.value as Role | "all")} aria-label={t("emp.role")}>
           <option value="all">{t("ef.allRoles")}</option>
           {(["employee", "accounting", "admin", "caterer"] as Role[]).map((r) => (
             <option key={r} value={r}>{t(`role.${r}` as DictKey)}</option>
           ))}
         </select>
-        <select className={selectCls} value={departmentF} onChange={(e) => setDepartmentF(e.target.value)} aria-label={t("emp.department")}>
+        <select className={inputCls} value={departmentF} onChange={(e) => setDepartmentF(e.target.value)} aria-label={t("emp.department")}>
           <option value="">{t("dept.all")}</option>
           {departments.map((department) => (
             <option key={department} value={departmentFilterValue(department)}>{departmentName(department, t)}</option>
           ))}
           <option value="unassigned">{t("dept.unassigned")}</option>
         </select>
-        <select className={selectCls} value={lunchF} onChange={(e) => setLunchF(e.target.value as typeof lunchF)} aria-label={t("emp.lunch")}>
+        <select className={inputCls} value={lunchF} onChange={(e) => setLunchF(e.target.value as typeof lunchF)} aria-label={t("emp.lunch")}>
           <option value="all">{t("ef.lunchAll")}</option>
           <option value="yes">{t("ef.lunchYes")}</option>
           <option value="no">{t("ef.lunchNo")}</option>
           <option value="notes">{t("ef.lunchNotes")}</option>
         </select>
-        <select className={selectCls} value={loginF} onChange={(e) => setLoginF(e.target.value as typeof loginF)} aria-label={t("emp.lastLogin")}>
+        <select className={inputCls} value={loginF} onChange={(e) => setLoginF(e.target.value as typeof loginF)} aria-label={t("emp.lastLogin")}>
           <option value="all">{t("ef.loginAll")}</option>
           <option value="never">{t("ef.loginNever")}</option>
           <option value="week">{t("ef.loginWeek")}</option>
           <option value="month">{t("ef.loginMonth")}</option>
         </select>
-        <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label={t("emp.status")}>
+        <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label={t("emp.status")}>
           <option value="active">{t("emp.active")}</option>
           <option value="inactive">{t("emp.inactive")}</option>
           <option value="archived">{t("emp.archived")}</option>

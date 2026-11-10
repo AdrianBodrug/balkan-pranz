@@ -3,6 +3,22 @@
 /* `dark:` utilities apply when <html class="dark"> (set from the user's theme choice). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Keep the native picker and give single-choice dropdowns a shared chevron. */
+@media (forced-colors: none) {
+  select:not([multiple]):is(:not([size]), [size="1"]) {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+
+  .dark select:not([multiple]):is(:not([size]), [size="1"]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aaa49a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
 /*
  * Brand colours — Balkan Pharmaceuticals blue, sampled from the company logo (#043b94).
  * Change --brand-* here and the whole app follows.

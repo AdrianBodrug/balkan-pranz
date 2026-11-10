@@ -7,6 +7,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   LogOut,
+  Settings,
   UserRound,
   Users,
   UtensilsCrossed,
@@ -26,6 +27,7 @@ const STAFF_NAV: Item[] = [
   { href: "/admin/menu", label: "nav.menu", icon: ChefHat },
   { href: "/admin/employees", label: "nav.employees", icon: Users },
   { href: "/admin/reports", label: "nav.reports", icon: BarChart3 },
+  { href: "/admin/settings", label: "nav.settings", icon: Settings },
 ];
 
 const NAV: Record<Role, Item[]> = {
@@ -106,7 +108,8 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
               <Link
                 key={i.href}
                 href={i.href}
-                className={`flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium ${active ? "text-brand" : "text-slate-500"}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-w-0 flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium ${active ? "text-brand" : "text-slate-500"}`}
               >
                 <Icon className="size-[22px]" strokeWidth={active ? 2.4 : 1.8} />
                 <span className="max-w-full truncate px-1">{t(i.label)}</span>

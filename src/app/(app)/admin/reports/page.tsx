@@ -65,7 +65,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Card className="p-4">
           <div className="text-xs font-medium text-slate-500">{t("rep.cost")}</div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-            {hasPrices ? fmt.format(totals.cost) : <Link href="/account?settings=open#staff-settings" className="text-base font-medium text-brand hover:underline">{t("nav.settings")} →</Link>}
+            {hasPrices ? fmt.format(totals.cost) : <Link href="/admin/settings" className="text-base font-medium text-brand hover:underline">{t("nav.settings")} →</Link>}
           </div>
         </Card>
       </div>

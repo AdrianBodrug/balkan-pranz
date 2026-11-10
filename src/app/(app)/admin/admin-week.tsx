@@ -151,7 +151,6 @@ export function AdminWeek({
     </button>
   );
 
-  const selectCls = `${inputCls} pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat`;
 
   return (
     <div className="space-y-5">
@@ -182,19 +181,19 @@ export function AdminWeek({
               <SlidersHorizontal className="size-4" /> {t("admin.filters")}
             </button>
           </div>
-          <select className={`${selectCls} ${showFilters ? "" : "max-md:hidden"}`} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
+          <select className={`${inputCls} ${showFilters ? "" : "max-md:hidden"}`} value={opt} onChange={(e) => setOpt(e.target.value as Choice | "")} aria-label={t("admin.filterOption")}>
             <option value="">{t("admin.allOptions")}</option>
             {[...ox.mains.map((o) => o.key), ABSENT, ...ox.extras.map((o) => o.key)].map((c) => (
               <option key={c} value={c}>{label(c)}{ox.byKey.get(c)?.kind === "extra" ? " (+)" : ""}</option>
             ))}
           </select>
-          <select className={`${selectCls} max-md:hidden`} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
+          <select className={`${inputCls} max-md:hidden`} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("admin.filterDay")}>
             <option value="">{t("admin.allDays")}</option>
             {openDays.map((d) => (
               <option key={d} value={d}>{formatDate(d, lang, { weekday: "long", day: "numeric" })}</option>
             ))}
           </select>
-          <select className={`${selectCls} ${showFilters ? "" : "max-md:hidden"}`} value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("admin.filterStatus")}>
+          <select className={`${inputCls} ${showFilters ? "" : "max-md:hidden"}`} value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("admin.filterStatus")}>
             <option value="all">{t("admin.statusAll")}</option>
             <option value="complete">{t("admin.statusComplete")}</option>
             <option value="partial">{t("admin.statusPartial")}</option>

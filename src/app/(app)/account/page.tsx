@@ -1,5 +1,6 @@
-import { ChevronDown, Settings, Utensils } from "lucide-react";
+import { ChevronDown, Utensils } from "lucide-react";
 import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
 import { db, schema } from "@/lib/db";
@@ -15,7 +16,6 @@ import { Card } from "@/components/ui";
 import { DietNoteForm } from "./diet-note-form";
 import { PasswordSection } from "./password-section";
 import { LogoutButton } from "./logout-button";
-import { StaffSettings } from "./staff-settings";
 
 export const metadata = { title: "Cont" };
 
@@ -31,6 +31,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ settings?: string }> }) {
   const me = await requireUser();
+  if (isStaff(me.role) && (await searchParams).settings === "open") redirect("/admin/settings");
   const { t } = await getT();
   const theme = await getTheme();
   const [info] = await db
@@ -40,8 +41,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const name = `${me.firstName} ${me.lastName}`.trim();
   const initials = ((me.firstName[0] ?? "") + (me.lastName[0] ?? "")).toUpperCase();
   const about = info?.department ? departmentName(info.department, t) : null;
-  const staff = isStaff(me.role);
-  const settingsOpen = staff && (await searchParams).settings === "open";
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -83,21 +82,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </summary>
             <div className="border-t border-slate-100 p-4">
               <DietNoteForm initial={info?.dietRestrictions ?? []} legacyNote={info?.dietNote ?? null} />
-            </div>
-          </details>
-        </Group>
-      )}
-
-      {staff && (
-        <Group title={t("account.groupAdmin")}>
-          <details id="staff-settings" open={settingsOpen} className="group scroll-mt-20">
-            <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-              <Settings className="size-5 shrink-0 text-slate-400" aria-hidden="true" />
-              <span className="flex-1">{t("nav.settings")}</span>
-              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="border-t border-slate-100 bg-surface p-3 sm:p-4">
-              <StaffSettings canEditEmailCopy={me.role === "admin"} />
             </div>
           </details>
         </Group>
