@@ -7,14 +7,12 @@ import {
   ClipboardList,
   LayoutDashboard,
   LogOut,
-  Settings,
   UserRound,
   Users,
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/db/schema";
-import { isStaff } from "@/lib/roles";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { logout } from "@/app/actions/session";
@@ -79,15 +77,6 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
               ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            {isStaff(role) && (
-              <Link
-                href="/admin/settings"
-                aria-label={t("nav.settings")}
-                className={`flex size-9 items-center justify-center rounded-lg ${path.startsWith("/admin/settings") ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100"}`}
-              >
-                <Settings className="size-5" />
-              </Link>
-            )}
             <Link href="/account" aria-label={t("nav.account")} title={name} className="group flex min-w-0 items-center gap-2.5 rounded-full">
               {name && (
                 <span className="max-w-[45vw] truncate text-sm font-medium text-slate-700 group-hover:text-slate-900 sm:max-w-56">{name}</span>

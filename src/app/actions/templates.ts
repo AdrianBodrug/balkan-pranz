@@ -47,7 +47,7 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
   const offered = new Map(options.map((o) => [o.key, o]));
   const kept = meals.filter((m) => {
     const option = offered.get(m.option);
-    return option && isOfferedOn(option, m.date) && (m.dishes.length > 0 || m.noteRo || m.noteRu || m.imageId);
+    return option && isOfferedOn(option, m.date) && (m.dishes.length > 0 || m.noteRo || m.noteRu || m.noteEn || m.imageId);
   });
   if (!kept.length) return { ok: false, error: "empty" };
   const data: TemplateData = {
@@ -55,7 +55,7 @@ export async function saveTemplate(weekStart: string, name: string): Promise<Res
     meals: [],
   };
   for (const m of kept)
-    data.meals.push({ weekday: weekdayIndex(m.date), option: m.option, dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, imageId: await copyImage(m.imageId) });
+    data.meals.push({ weekday: weekdayIndex(m.date), option: m.option, dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, noteEn: m.noteEn, imageId: await copyImage(m.imageId) });
   await db.insert(schema.menuTemplates).values({ name: clean, data, createdBy: me.id });
   revalidate();
   return { ok: true, meals: kept.length };
@@ -118,7 +118,7 @@ async function applyToWeek(data: TemplateData, weekStart: string): Promise<numbe
     if (m.weekday > 4 || closed.has(date) || !option || !isOfferedOn(option, date)) continue;
     const [old] = await db.select().from(schema.meals).where(and(eq(schema.meals.date, date), eq(schema.meals.option, m.option)));
     const imageId = await copyImage(m.imageId);
-    const values = { dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, imageId, updatedAt: new Date() };
+    const values = { dishes: m.dishes, noteRo: m.noteRo, noteRu: m.noteRu, noteEn: m.noteEn ?? null, imageId, updatedAt: new Date() };
     await db
       .insert(schema.meals)
       .values({ date, option: m.option, ...values })

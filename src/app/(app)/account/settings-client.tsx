@@ -182,7 +182,7 @@ export function SettingsClient({ settings, overrides, closed, weeks, mail, push 
           </p>
         )}
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-60 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <label className={labelCls}>{t("mail.to")}</label>
             <input
               className={inputCls}

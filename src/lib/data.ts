@@ -5,7 +5,7 @@ import type { Choice, Dish, MealOption } from "./db/schema";
 import { workDays } from "./dates";
 import { ensureHolidays } from "./holidays";
 
-export type MealInfo = { dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null; updatedAt: string };
+export type MealInfo = { dishes: Dish[]; noteRo: string | null; noteRu: string | null; noteEn: string | null; imageId: string | null; updatedAt: string };
 export type DayMenu = { date: string; closed: string | null; meals: Partial<Record<MealOption, MealInfo>> };
 
 export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
@@ -19,7 +19,7 @@ export async function getWeekMenu(weekStart: string): Promise<DayMenu[]> {
   return days.map((date) => {
     const m: DayMenu["meals"] = {};
     for (const row of meals.filter((r) => r.date === date)) {
-      m[row.option] = { dishes: row.dishes, noteRo: row.noteRo, noteRu: row.noteRu, imageId: row.imageId, updatedAt: row.updatedAt.toISOString() };
+      m[row.option] = { dishes: row.dishes, noteRo: row.noteRo, noteRu: row.noteRu, noteEn: row.noteEn, imageId: row.imageId, updatedAt: row.updatedAt.toISOString() };
     }
     return { date, closed: closedMap.has(date) ? closedMap.get(date) || "—" : null, meals: m };
   });

@@ -17,8 +17,8 @@ export function makeT(lang: Lang): T {
   };
 }
 
-/** Pick the dish text in the user's language, falling back to the other one. */
-export function pick(lang: Lang, ro?: string | null, ru?: string | null) {
-  // Dishes are entered in Romanian and Russian; English readers see the Romanian name.
-  return (lang === "ru" ? ru || ro : ro || ru) ?? "";
+/** Pick the menu text in the user's language, then fall back to an available translation. */
+export function pick(lang: Lang, ro?: string | null, ru?: string | null, en?: string | null) {
+  const preferred = { ro, ru, en }[lang];
+  return preferred || ro || ru || en || "";
 }

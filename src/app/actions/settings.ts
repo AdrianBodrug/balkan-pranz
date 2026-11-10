@@ -34,6 +34,7 @@ export async function savePrices(prices: AppSettings["prices"]) {
   ) as AppSettings["prices"];
   await saveSetting("prices", clean);
   revalidatePath("/admin", "layout");
+  revalidatePath("/account");
   return { ok: true };
 }
 
@@ -71,7 +72,7 @@ export async function saveOrderEmail(to: string, lang: string) {
   if (list.length > 10 || list.some((x) => !isEmail(x) || x.length > 120) || !isLang(lang)) return { ok: false as const, error: "invalid" as const };
   await saveSetting("orderEmailTo", list);
   await saveSetting("orderEmailLang", lang);
-  revalidatePath("/admin/settings");
+  revalidatePath("/account");
   return { ok: true as const };
 }
 
@@ -81,7 +82,7 @@ export async function sendOrdersNow(weekStart: string) {
   if (!isMonday(weekStart)) return { ok: false as const, error: "invalid" };
   try {
     const r = await sendOrderEmail(weekStart);
-    revalidatePath("/admin/settings");
+    revalidatePath("/account");
     return { ok: true as const, to: r.to };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";

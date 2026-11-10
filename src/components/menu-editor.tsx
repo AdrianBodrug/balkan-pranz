@@ -13,14 +13,18 @@ import { btn, Card, inputCls, labelCls } from "./ui";
 import { removeDayOption, updateOption } from "@/app/actions/options";
 import { WeekOptionsPanel } from "./week-options-panel";
 
+const mealLanguages = [["ro", "Ro"], ["ru", "Ru"], ["en", "En"]] as const;
+
 const textareaCls = inputCls.replace("h-11", "min-h-28 py-2.5 leading-relaxed");
 
 function toInput(m?: MealInfo): MealInput {
   return {
     dishesRo: m?.dishes.map((d) => d.ro).join("\n") ?? "",
     dishesRu: m?.dishes.map((d) => d.ru).join("\n") ?? "",
+    dishesEn: m?.dishes.map((d) => d.en ?? "").join("\n") ?? "",
     noteRo: m?.noteRo ?? "",
     noteRu: m?.noteRu ?? "",
+    noteEn: m?.noteEn ?? "",
   };
 }
 
@@ -182,23 +186,19 @@ function MealForm({
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className={labelCls}>{t("menu.dishesRo")}</label>
-            <textarea className={textareaCls} value={v.dishesRo} onChange={set("dishesRo")} rows={4} />
-          </div>
-          <div>
-            <label className={labelCls}>{t("menu.dishesRu")}</label>
-            <textarea className={textareaCls} value={v.dishesRu} onChange={set("dishesRu")} rows={4} lang="ru" />
-          </div>
-          <div>
-            <label className={labelCls}>{t("menu.noteRo")}</label>
-            <input className={inputCls} value={v.noteRo} onChange={set("noteRo")} />
-          </div>
-          <div>
-            <label className={labelCls}>{t("menu.noteRu")}</label>
-            <input className={inputCls} value={v.noteRu} onChange={set("noteRu")} lang="ru" />
-          </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {mealLanguages.map(([lang, suffix]) => (
+            <div key={lang} className="min-w-0 space-y-3">
+              <label className="block">
+                <span className={labelCls}>{t(`menu.dishes${suffix}`)}</span>
+                <textarea className={textareaCls} value={v[`dishes${suffix}`]} onChange={set(`dishes${suffix}`)} rows={4} lang={lang} />
+              </label>
+              <label className="block">
+                <span className={labelCls}>{t(`menu.note${suffix}`)}</span>
+                <input className={inputCls} value={v[`note${suffix}`]} onChange={set(`note${suffix}`)} lang={lang} />
+              </label>
+            </div>
+          ))}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <CopyToDays
@@ -206,7 +206,7 @@ function MealForm({
             option={option}
             week={week.filter((d) => opt && isOfferedOn(opt, d.date))}
             hasPhoto={!!imageId}
-            hasContent={saved.dishesRo.trim() !== "" || saved.dishesRu.trim() !== "" || saved.noteRo !== "" || saved.noteRu !== ""}
+            hasContent={Object.values(saved).some((value) => value.trim() !== "")}
             disabledReason={dirty ? t("menu.copySaveFirst") : !hasRow ? t("menu.empty") : null}
           />
           <span className="flex-1" />

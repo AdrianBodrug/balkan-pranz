@@ -29,22 +29,28 @@ function revalidate() {
   revalidatePath("/catering/menu");
 }
 
-export type MealInput = { dishesRo: string; dishesRu: string; noteRo: string; noteRu: string };
+export type MealInput = { dishesRo: string; dishesRu: string; dishesEn: string; noteRo: string; noteRu: string; noteEn: string };
 
 export async function saveMeal(date: string, option: string, input: MealInput) {
   const me = await menuEditor();
   if (!me || !(await valid(date, option))) return { ok: false as const };
   const ro = input.dishesRo.split("\n").map((s) => s.trim());
   const ru = input.dishesRu.split("\n").map((s) => s.trim());
+  const en = input.dishesEn.split("\n").map((s) => s.trim());
   const dishes: Dish[] = [];
-  for (let i = 0; i < Math.max(ro.length, ru.length) && dishes.length < 12; i++) {
-    const d = { ro: (ro[i] ?? "").slice(0, 200), ru: (ru[i] ?? "").slice(0, 200) };
-    if (d.ro || d.ru) dishes.push(d);
+  for (let i = 0; i < Math.max(ro.length, ru.length, en.length) && dishes.length < 12; i++) {
+    const dish = {
+      ro: (ro[i] ?? "").slice(0, 200),
+      ru: (ru[i] ?? "").slice(0, 200),
+      en: (en[i] ?? "").slice(0, 200),
+    };
+    if (dish.ro || dish.ru || dish.en) dishes.push(dish);
   }
   const values = {
     dishes,
     noteRo: input.noteRo.trim().slice(0, 500) || null,
     noteRu: input.noteRu.trim().slice(0, 500) || null,
+    noteEn: input.noteEn.trim().slice(0, 500) || null,
     updatedAt: new Date(),
   };
   await db
@@ -118,7 +124,7 @@ export async function copyMealToDays(date: string, option: string, toDates: stri
 
   for (const d of targets) {
     const set: Partial<typeof schema.meals.$inferInsert> = { updatedAt: new Date() };
-    if (what.content) Object.assign(set, { dishes: src.dishes, noteRo: src.noteRo, noteRu: src.noteRu });
+    if (what.content) Object.assign(set, { dishes: src.dishes, noteRo: src.noteRo, noteRu: src.noteRu, noteEn: src.noteEn });
     if (srcImage) {
       const id = randomUUID();
       await db.insert(schema.images).values({ id, mime: srcImage.mime, data: srcImage.data });

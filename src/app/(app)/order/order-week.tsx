@@ -365,7 +365,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                   const meal = day.meals[opt];
                   const imageId = meal?.imageId;
                   const selected = current === opt;
-                  const note = meal ? pick(lang, meal.noteRo, meal.noteRu) : "";
+                  const note = meal ? pick(lang, meal.noteRo, meal.noteRu, meal.noteEn) : "";
                   return (
                     <div key={opt} className="relative">
                       <div
@@ -400,7 +400,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                               {meal.dishes.map((d, i) => (
                                 <li key={i} className="flex gap-1.5 sm:gap-2">
                                   <span className="mt-1.5 size-1 shrink-0 rounded-full bg-slate-300 sm:mt-2" />
-                                  <span className="min-w-0 wrap-break-word">{pick(lang, d.ro, d.ru)}</span>
+                                  <span className="min-w-0 wrap-break-word">{pick(lang, d.ro, d.ru, d.en)}</span>
                                 </li>
                               ))}
                             </ul>
@@ -469,7 +469,7 @@ export function OrderWeek({ week, userId, menu, initial, open, options, canRepea
                       const on = (extras[day.date] ?? []).includes(o.key);
                       const can = open && !!current && current !== ABSENT;
                       const picked = o.variants?.find((v) => v.key === (variants[day.date]?.[o.key] ?? o.variants?.[0]?.key));
-                      const dishes = meal?.dishes.map((d) => pick(lang, d.ro, d.ru)).join(", ");
+                      const dishes = meal?.dishes.map((d) => pick(lang, d.ro, d.ru, d.en)).join(", ");
                       return (
                         <button
                           key={o.key}

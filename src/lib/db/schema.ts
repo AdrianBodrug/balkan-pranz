@@ -70,7 +70,7 @@ export const images = pgTable("images", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type Dish = { ro: string; ru: string };
+export type Dish = { ro: string; ru: string; en?: string };
 
 /** One choosable type of an extra, e.g. "Albă" for bread. */
 export type OptionVariant = { key: string; nameRo: string | null; nameRu: string | null; nameEn: string | null };
@@ -85,6 +85,7 @@ export const meals = pgTable(
     dishes: jsonb("dishes").$type<Dish[]>().notNull().default([]),
     noteRo: text("note_ro"),
     noteRu: text("note_ru"),
+    noteEn: text("note_en"),
     imageId: text("image_id").references(() => images.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -245,7 +246,7 @@ export type TemplateOption = {
   weekdays?: number[] | null;
   accent?: string | null;
 };
-export type TemplateMeal = { weekday: number; option: string; dishes: Dish[]; noteRo: string | null; noteRu: string | null; imageId: string | null };
+export type TemplateMeal = { weekday: number; option: string; dishes: Dish[]; noteRo: string | null; noteRu: string | null; noteEn?: string | null; imageId: string | null };
 export type TemplateData = {
   /** The week's options when it had its own; null = the four defaults. */
   options: TemplateOption[] | null;
