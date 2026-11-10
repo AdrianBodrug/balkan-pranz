@@ -16,7 +16,6 @@ import type { Role } from "@/lib/db/schema";
 import type { DictKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { logout } from "@/app/actions/session";
-import { Logo } from "./logo";
 import { NavLink } from "./ui";
 
 type Item = { href: string; label: DictKey; icon: LucideIcon; exact?: boolean };
@@ -63,11 +62,12 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
           path === "/order" || path === "/account" ? "max-lg:hidden" : ""
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link href="/" className="shrink-0" aria-label="Prânz Balkan">
-            <Logo className="size-10 drop-shadow-[0_3px_5px_#2563eb66]" />
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <Link href="/" className="shrink-0 lg:justify-self-start" aria-label="Prânz Balkan">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/header-logo.svg" width={600} height={200} alt="" className="h-10 w-auto drop-shadow-[0_2px_4px_#2563eb38] lg:h-12" />
           </Link>
-          <nav className="hidden flex-1 items-center gap-1 lg:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             {items
               .filter((i) => i.href !== "/account")
               .map((i) => (
@@ -76,7 +76,7 @@ export function AppNav({ role, name, ordersMeals }: { role: Role; name: string; 
                 </NavLink>
               ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2 lg:ml-0 lg:justify-self-end">
             <Link href="/account" aria-label={t("nav.account")} title={name} className="group flex min-w-0 items-center gap-2.5 rounded-full">
               {name && (
                 <span className="max-w-[45vw] truncate text-sm font-medium text-slate-700 group-hover:text-slate-900 sm:max-w-56">{name}</span>
