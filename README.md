@@ -135,3 +135,5 @@ By default the import keeps choices people already made in the app and menu entr
 | `npm run user:reset -- <username>` | Set a new random password for one account (uses `DATABASE_URL` if set) |
 | `npm run import:paper` | Preview or import a transcribed paper week (see above) |
 | `npm run icons` | Rebuild the app icon, favicon and home-screen icons from `public/brand/app-icon.svg` |
+
+Copyright 2026 Adrian Bodrug. All rights reserved.
